@@ -1,7 +1,6 @@
 import "server-only";
 
-import { startOfDay } from "date-fns";
-
+import { buildDailySeries, buildDailyTotal, type Snapshot } from "./daily-series";
 import * as demo from "./demo/data";
 import { isDemoMode } from "./env";
 import * as real from "./data.real";
@@ -37,6 +36,7 @@ import type {
   SyncStatus,
   Transaction,
   TransactionFilters,
+  ValueSnapshots,
 } from "./types";
 
 // Selects between the real (Postgres-backed) and demo (in-memory fixture)
@@ -184,11 +184,24 @@ export async function getIncomeExpenseFlow(
     : real.getIncomeExpenseFlow(userId, range, detailed, filters);
 }
 
+export async function getValueSnapshots(userId: number, range?: DateRange): Promise<ValueSnapshots> {
+  return isDemoMode ? demo.getValueSnapshots(userId, range) : real.getValueSnapshots(userId, range);
+}
+
+// Every evolution chart below is built from the same raw snapshots through
+// buildDailySeries (lib/daily-series.ts): one point per day, each account /
+// asset / debt carrying its own last value forward - including values from
+// before the range start - so a series that isn't updated daily (monthly
+// asset valuations, a savings account refreshed once a month) still draws a
+// continuous, correct line.
+
+// Sum of every visible bank account's balance, one point per day.
 export async function getCombinedBalanceHistory(
   userId: number,
   range?: DateRange,
 ): Promise<{ date: string; balance: number }[]> {
-  return isDemoMode ? demo.getCombinedBalanceHistory(userId, range) : real.getCombinedBalanceHistory(userId, range);
+  const snapshots = await getValueSnapshots(userId, range);
+  return buildDailyTotal(snapshots.accounts, range);
 }
 
 export async function getAssets(userId: number): Promise<Asset[]> {
@@ -207,117 +220,67 @@ export async function getTotalAssetsValue(userId: number): Promise<number> {
   return isDemoMode ? demo.getTotalAssetsValue() : real.getTotalAssetsValue(userId);
 }
 
-export async function getCombinedAssetValueHistory(
+// Total plus one series per asset ("asset_<id>", a valid CSS var name for the chart colors), one point per day - so the
+// patrimoine chart can draw each asset's own curve alongside the total, even
+// across months where nothing was revalued.
+export async function getAssetEvolution(
   userId: number,
   range?: DateRange,
-): Promise<{ date: string; balance: number }[]> {
-  return isDemoMode
-    ? demo.getCombinedAssetValueHistory(userId, range)
-    : real.getCombinedAssetValueHistory(userId, range);
+): Promise<{ assets: Asset[]; points: Record<string, string | number | null>[] }> {
+  const [assets, snapshots] = await Promise.all([getAssets(userId), getValueSnapshots(userId, range)]);
+  const series: Record<string, Snapshot[]> = { total: snapshots.assets };
+  for (const asset of assets) {
+    series[`asset_${asset.id}`] = snapshots.assets.filter((snapshot) => snapshot.key === String(asset.id));
+  }
+  return { assets, points: buildDailySeries(series, range) };
 }
 
-interface HistoryPoint {
-  date: string;
-  value: number;
+// Net worth = accounts + assets + cash + vouchers - debts. Debts are folded
+// in as negative values of their own entities, so each one still carries
+// forward independently.
+function netWorthSnapshots(snapshots: ValueSnapshots): Snapshot[] {
+  return [
+    ...snapshots.accounts.map((s) => ({ ...s, key: `account:${s.key}` })),
+    ...snapshots.assets.map((s) => ({ ...s, key: `asset:${s.key}` })),
+    ...snapshots.cash,
+    ...snapshots.vouchers,
+    ...snapshots.debts.map((s) => ({ ...s, key: `debt:${s.key}`, value: -s.value })),
+  ];
 }
 
-// Each history only has a point when its underlying value actually changed -
-// this carries the latest known value forward across a merged timeline built
-// from several such histories, so totals stay correct on days a given series
-// didn't move (same idea as getCombinedAssetValueHistory/getCombinedDebtValueHistory
-// carrying a single asset/debt's value forward across days, just applied to
-// whole histories instead).
-function carryForward(points: HistoryPoint[]): (day: string) => number {
-  let index = 0;
-  let current = 0;
-  return (day: string) => {
-    while (index < points.length && points[index].date <= day) {
-      current = points[index].value;
-      index++;
-    }
-    return current;
-  };
-}
-
-// Combines every net-worth component (accounts, assets, cash, vouchers minus
-// debts) into a single evolution curve.
 export async function getNetWorthHistory(
   userId: number,
   range?: DateRange,
 ): Promise<{ date: string; balance: number }[]> {
-  const [balanceHistory, assetHistory, debtHistory, cashHistory, voucherHistory] = await Promise.all([
-    getCombinedBalanceHistory(userId, range),
-    getCombinedAssetValueHistory(userId, range),
-    getCombinedDebtValueHistory(userId, range),
-    getCashHistory(userId, range),
-    getVoucherHistory(userId, range),
-  ]);
-
-  const fromBalancePoints = (points: { date: string; balance: number }[]): HistoryPoint[] =>
-    points.map((point) => ({ date: point.date, value: point.balance }));
-  // Cash/voucher snapshots carry the exact capture timestamp rather than a
-  // day-truncated one (unlike the SQL-side histories above) - floor them to
-  // the day so they line up with the other series on the merged timeline.
-  const fromCashPoints = (points: CashValuePoint[]): HistoryPoint[] =>
-    points.map((point) => ({ date: startOfDay(new Date(point.valuedAt)).toISOString(), value: point.value }));
-
-  const series = {
-    balance: fromBalancePoints(balanceHistory),
-    assets: fromBalancePoints(assetHistory),
-    debts: fromBalancePoints(debtHistory),
-    cash: fromCashPoints(cashHistory),
-    vouchers: fromCashPoints(voucherHistory),
-  };
-
-  const allDays = new Set<string>();
-  for (const points of Object.values(series)) {
-    for (const point of points) allDays.add(point.date);
-  }
-  const sortedDays = Array.from(allDays).sort();
-
-  const nextBalance = carryForward(series.balance);
-  const nextAssets = carryForward(series.assets);
-  const nextDebts = carryForward(series.debts);
-  const nextCash = carryForward(series.cash);
-  const nextVouchers = carryForward(series.vouchers);
-
-  return sortedDays.map((date) => ({
-    date,
-    balance: nextBalance(date) + nextAssets(date) + nextCash(date) + nextVouchers(date) - nextDebts(date),
-  }));
+  const snapshots = await getValueSnapshots(userId, range);
+  return buildDailyTotal(netWorthSnapshots(snapshots), range);
 }
 
-// Same balance and net-worth histories the dashboard shows separately,
-// merged onto one shared timeline so a single chart can plot both curves
-// (typically on two different y-axes, since net worth includes assets and
-// can dwarf the bank-account-only balance).
+// Balance and net worth on one shared daily timeline so a single chart can
+// plot both curves (on two y-axes, since net worth includes assets and can
+// dwarf the bank-account-only balance). "balance" matches the dashboard's
+// Solde total KPI: bank accounts + cash + vouchers.
 export async function getBalanceAndNetWorthHistory(
   userId: number,
   range?: DateRange,
-): Promise<{ date: string; balance: number; netWorth: number }[]> {
-  const [balanceHistory, netWorthHistory] = await Promise.all([
-    getCombinedBalanceHistory(userId, range),
-    getNetWorthHistory(userId, range),
-  ]);
+): Promise<{ date: string; balance: number | null; netWorth: number | null }[]> {
+  const snapshots = await getValueSnapshots(userId, range);
+  return buildDailySeries(
+    {
+      balance: [...snapshots.accounts, ...snapshots.cash, ...snapshots.vouchers],
+      netWorth: netWorthSnapshots(snapshots),
+    },
+    range,
+  );
+}
 
-  const toPoints = (points: { date: string; balance: number }[]): HistoryPoint[] =>
-    points.map((point) => ({ date: point.date, value: point.balance }));
-  const balancePoints = toPoints(balanceHistory);
-  const netWorthPoints = toPoints(netWorthHistory);
-
-  const allDays = new Set<string>();
-  for (const point of balancePoints) allDays.add(point.date);
-  for (const point of netWorthPoints) allDays.add(point.date);
-  const sortedDays = Array.from(allDays).sort();
-
-  const nextBalance = carryForward(balancePoints);
-  const nextNetWorth = carryForward(netWorthPoints);
-
-  return sortedDays.map((date) => ({
-    date,
-    balance: nextBalance(date),
-    netWorth: nextNetWorth(date),
-  }));
+// Cash, vouchers and debts for the Trésorerie chart, one point per day.
+export async function getTreasuryEvolution(
+  userId: number,
+  range?: DateRange,
+): Promise<{ date: string; cash: number | null; voucher: number | null; debt: number | null }[]> {
+  const snapshots = await getValueSnapshots(userId, range);
+  return buildDailySeries({ cash: snapshots.cash, voucher: snapshots.vouchers, debt: snapshots.debts }, range);
 }
 
 export async function getSavingsGoals(userId: number): Promise<SavingsGoal[]> {
@@ -352,27 +315,12 @@ export async function getTotalDebtsValue(userId: number): Promise<number> {
   return isDemoMode ? demo.getTotalDebtsValue() : real.getTotalDebtsValue(userId);
 }
 
-export async function getCombinedDebtValueHistory(
-  userId: number,
-  range?: DateRange,
-): Promise<{ date: string; balance: number }[]> {
-  return isDemoMode ? demo.getCombinedDebtValueHistory(userId, range) : real.getCombinedDebtValueHistory(userId, range);
-}
-
 export async function getCashOnHand(userId: number): Promise<CashValuePoint | null> {
   return isDemoMode ? demo.getCashOnHand() : real.getCashOnHand(userId);
 }
 
-export async function getCashHistory(userId: number, range?: DateRange): Promise<CashValuePoint[]> {
-  return isDemoMode ? demo.getCashHistory(userId, range) : real.getCashHistory(userId, range);
-}
-
 export async function getVoucherOnHand(userId: number): Promise<CashValuePoint | null> {
   return isDemoMode ? demo.getVoucherOnHand() : real.getVoucherOnHand(userId);
-}
-
-export async function getVoucherHistory(userId: number, range?: DateRange): Promise<CashValuePoint[]> {
-  return isDemoMode ? demo.getVoucherHistory(userId, range) : real.getVoucherHistory(userId, range);
 }
 
 export async function getBudgets(userId: number, range?: DateRange): Promise<Budget[]> {

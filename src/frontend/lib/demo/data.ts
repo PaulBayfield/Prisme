@@ -36,6 +36,7 @@ import type {
   SyncStatus,
   Transaction,
   TransactionFilters,
+  ValueSnapshots,
 } from "../types";
 import { bucketStart, enumerateBuckets } from "../evolution-buckets";
 import { detectRecurringSeries, type RecurringCandidateRow } from "../recurring";
@@ -562,24 +563,6 @@ export async function getIncomeExpenseFlow(
   };
 }
 
-function combinedHistory(series: AccountBalancePoint[][], range?: DateRange): { date: string; balance: number }[] {
-  const byDay = new Map<string, number>();
-  for (const points of series) {
-    for (const point of points) {
-      if (!inRange(point.capturedAt, range)) continue;
-      const day = point.capturedAt.slice(0, 10);
-      byDay.set(day, (byDay.get(day) ?? 0) + point.amount);
-    }
-  }
-  return Array.from(byDay.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([date, balance]) => ({ date: new Date(date).toISOString(), balance: Math.round(balance * 100) / 100 }));
-}
-
-export async function getCombinedBalanceHistory(_userId: number, range?: DateRange): Promise<{ date: string; balance: number }[]> {
-  return combinedHistory(Object.values(balanceHistory), range);
-}
-
 function mapAsset(def: (typeof assetDefs)[number]): Asset {
   const values = assetValues.filter((v) => v.assetId === def.id).sort((a, b) => b.valuedAt.localeCompare(a.valuedAt));
   const latest = values[0];
@@ -622,51 +605,6 @@ export async function getTotalAssetsValue(): Promise<number> {
   return assets.reduce((sum, asset) => sum + asset.value, 0);
 }
 
-export async function getCombinedAssetValueHistory(_userId: number, range?: DateRange): Promise<{ date: string; balance: number }[]> {
-  return combinedLatestPerDay(
-    assetDefs.map((d) => d.id),
-    assetValues,
-    (v) => v.assetId,
-    range,
-  );
-}
-
-function combinedLatestPerDay<T extends { value: number; valuedAt: string }>(
-  ids: number[],
-  values: T[],
-  idOf: (v: T) => number,
-  range?: DateRange,
-): { date: string; balance: number }[] {
-  const changeDays = new Set(
-    values.filter((v) => inRange(v.valuedAt, range)).map((v) => v.valuedAt.slice(0, 10)),
-  );
-  const byId = new Map<number, T[]>();
-  for (const id of ids) {
-    byId.set(
-      id,
-      values.filter((v) => idOf(v) === id).sort((a, b) => a.valuedAt.localeCompare(b.valuedAt)),
-    );
-  }
-
-  return Array.from(changeDays)
-    .sort()
-    .map((day) => {
-      const dayEnd = new Date(`${day}T23:59:59.999`);
-      let total = 0;
-      let any = false;
-      for (const id of ids) {
-        const history = byId.get(id) ?? [];
-        const asOf = [...history].reverse().find((v) => new Date(v.valuedAt) <= dayEnd);
-        if (asOf) {
-          total += asOf.value;
-          any = true;
-        }
-      }
-      return any ? { date: new Date(day).toISOString(), balance: Math.round(total * 100) / 100 } : null;
-    })
-    .filter((point): point is { date: string; balance: number } => point !== null);
-}
-
 function mapDebt(def: (typeof debtDefs)[number]): Debt {
   const values = debtValues.filter((v) => v.debtId === def.id).sort((a, b) => b.valuedAt.localeCompare(a.valuedAt));
   const latest = values[0];
@@ -699,31 +637,14 @@ export async function getTotalDebtsValue(): Promise<number> {
   return debts.reduce((sum, debt) => sum + debt.value, 0);
 }
 
-export async function getCombinedDebtValueHistory(_userId: number, range?: DateRange): Promise<{ date: string; balance: number }[]> {
-  return combinedLatestPerDay(
-    debtDefs.map((d) => d.id),
-    debtValues,
-    (v) => v.debtId,
-    range,
-  );
-}
-
 export async function getCashOnHand(): Promise<CashValuePoint | null> {
   const sorted = [...cashValues].sort((a, b) => b.valuedAt.localeCompare(a.valuedAt));
   return sorted[0] ?? null;
 }
 
-export async function getCashHistory(_userId: number, range?: DateRange): Promise<CashValuePoint[]> {
-  return [...cashValues].filter((v) => inRange(v.valuedAt, range)).sort((a, b) => a.valuedAt.localeCompare(b.valuedAt));
-}
-
 export async function getVoucherOnHand(): Promise<CashValuePoint | null> {
   const sorted = [...voucherValues].sort((a, b) => b.valuedAt.localeCompare(a.valuedAt));
   return sorted[0] ?? null;
-}
-
-export async function getVoucherHistory(_userId: number, range?: DateRange): Promise<CashValuePoint[]> {
-  return [...voucherValues].filter((v) => inRange(v.valuedAt, range)).sort((a, b) => a.valuedAt.localeCompare(b.valuedAt));
 }
 
 export async function getBudgets(_userId: number, range?: DateRange): Promise<Budget[]> {
@@ -1108,4 +1029,25 @@ export async function getSavingsGoalValueHistory(goalId: number): Promise<Saving
 export async function getTotalSavingsGoalsValue(): Promise<number> {
   const goals = await getSavingsGoals();
   return goals.reduce((sum, goal) => sum + goal.value, 0);
+}
+
+// Demo counterpart of data.real.ts getValueSnapshots - same contract: every
+// snapshot up to range.to, not filtered by range.from.
+export async function getValueSnapshots(_userId: number, range?: DateRange): Promise<ValueSnapshots> {
+  const beforeEnd = (iso: string) => !range?.to || new Date(iso) < range.to;
+  return {
+    accounts: Object.entries(balanceHistory).flatMap(([key, points]) =>
+      points.filter((p) => beforeEnd(p.capturedAt)).map((p) => ({ key, date: p.capturedAt, value: p.amount })),
+    ),
+    assets: assetValues
+      .filter((v) => beforeEnd(v.valuedAt))
+      .map((v) => ({ key: String(v.assetId), date: v.valuedAt, value: v.value })),
+    debts: debtValues
+      .filter((v) => beforeEnd(v.valuedAt))
+      .map((v) => ({ key: String(v.debtId), date: v.valuedAt, value: v.value })),
+    cash: cashValues.filter((v) => beforeEnd(v.valuedAt)).map((v) => ({ key: "cash", date: v.valuedAt, value: v.value })),
+    vouchers: voucherValues
+      .filter((v) => beforeEnd(v.valuedAt))
+      .map((v) => ({ key: "vouchers", date: v.valuedAt, value: v.value })),
+  };
 }

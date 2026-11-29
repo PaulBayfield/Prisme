@@ -2,12 +2,12 @@ import { getTranslations } from "next-intl/server";
 import { Landmark } from "lucide-react";
 
 import { AssetCard } from "@/components/asset-card";
-import { BalanceChart } from "@/components/balance-chart";
 import { CreateAssetDialog } from "@/components/create-asset-dialog";
+import { DualEvolutionChart } from "@/components/dual-evolution-chart";
 import { KpiCard } from "@/components/kpi-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDateRangeFromCookies } from "@/lib/date-range";
-import { getAssets, getCombinedAssetValueHistory, getCurrentUserId, getTotalAssetsValue } from "@/lib/data";
+import { getAssetEvolution, getCurrentUserId, getTotalAssetsValue } from "@/lib/data";
 import { getDisplayCurrency } from "@/lib/display-currency";
 import { formatCurrency } from "@/lib/format";
 
@@ -16,11 +16,20 @@ export default async function PatrimoinePage() {
   const range = await getDateRangeFromCookies();
   const { code, rate } = await getDisplayCurrency();
   const t = await getTranslations("patrimoine");
-  const [assets, total, history] = await Promise.all([
-    getAssets(userId),
+  const [{ assets, points }, total] = await Promise.all([
+    getAssetEvolution(userId, range),
     getTotalAssetsValue(userId),
-    getCombinedAssetValueHistory(userId, range),
   ]);
+  // Total plus one curve per asset - the palette has five chart colors, so
+  // cycle through the four left after the total's.
+  const series = [
+    { key: "total", label: t("value"), color: "var(--chart-1)" },
+    ...assets.map((asset, index) => ({
+      key: `asset_${asset.id}`,
+      label: asset.name,
+      color: `var(--chart-${(index % 4) + 2})`,
+    })),
+  ];
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
@@ -43,7 +52,7 @@ export default async function PatrimoinePage() {
           <CardTitle>{t("netWorthEvolution")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <BalanceChart data={history} label={t("value")} />
+          <DualEvolutionChart data={points} series={series} />
         </CardContent>
       </Card>
 

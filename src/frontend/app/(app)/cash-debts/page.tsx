@@ -10,66 +10,30 @@ import { KpiCard } from "@/components/kpi-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getDateRangeFromCookies } from "@/lib/date-range";
 import {
-  getCashHistory,
   getCashOnHand,
-  getCombinedDebtValueHistory,
   getCurrentUserId,
   getDebts,
   getTotalDebtsValue,
   getTotals,
-  getVoucherHistory,
+  getTreasuryEvolution,
   getVoucherOnHand,
 } from "@/lib/data";
 import { getDisplayCurrency } from "@/lib/display-currency";
 import { formatCurrency, formatDate } from "@/lib/format";
-
-// Cash/voucher are raw snapshot timestamps while debt history is already
-// truncated to midnight (date_trunc('day', ...) in getCombinedDebtValueHistory)
-// - key all three by calendar day so a same-day update and debt sync land on
-// one point instead of separate ones. Then carry the last known value
-// forward into the gaps, rather than dropping to null between snapshots
-// (which isn't what actually happened to the balance).
-function dayKey(iso: string): string {
-  return iso.slice(0, 10);
-}
-
-function mergeEvolution(
-  cash: { date: string; balance: number }[],
-  debt: { date: string; balance: number }[],
-  voucher: { date: string; balance: number }[],
-): { date: string; cash?: number; debt?: number; voucher?: number }[] {
-  const cashByDay = new Map(cash.map((point) => [dayKey(point.date), point.balance]));
-  const debtByDay = new Map(debt.map((point) => [dayKey(point.date), point.balance]));
-  const voucherByDay = new Map(voucher.map((point) => [dayKey(point.date), point.balance]));
-  const days = Array.from(new Set([...cashByDay.keys(), ...debtByDay.keys(), ...voucherByDay.keys()])).sort();
-
-  let lastCash: number | undefined;
-  let lastDebt: number | undefined;
-  let lastVoucher: number | undefined;
-  return days.map((day) => {
-    if (cashByDay.has(day)) lastCash = cashByDay.get(day);
-    if (debtByDay.has(day)) lastDebt = debtByDay.get(day);
-    if (voucherByDay.has(day)) lastVoucher = voucherByDay.get(day);
-    return { date: day, cash: lastCash, debt: lastDebt, voucher: lastVoucher };
-  });
-}
 
 export default async function CashDebtsPage() {
   const userId = await getCurrentUserId();
   const range = await getDateRangeFromCookies();
   const { code, rate } = await getDisplayCurrency();
   const t = await getTranslations("cashDebts");
-  const [accountTotals, cashOnHand, cashHistory, voucherOnHand, voucherHistory, debts, totalDebts, debtHistory] =
-    await Promise.all([
-      getTotals(userId),
-      getCashOnHand(userId),
-      getCashHistory(userId, range),
-      getVoucherOnHand(userId),
-      getVoucherHistory(userId, range),
-      getDebts(userId),
-      getTotalDebtsValue(userId),
-      getCombinedDebtValueHistory(userId, range),
-    ]);
+  const [accountTotals, cashOnHand, voucherOnHand, debts, totalDebts, evolution] = await Promise.all([
+    getTotals(userId),
+    getCashOnHand(userId),
+    getVoucherOnHand(userId),
+    getDebts(userId),
+    getTotalDebtsValue(userId),
+    getTreasuryEvolution(userId, range),
+  ]);
 
   const cashValue = cashOnHand?.value ?? 0;
   const cashCurrency = cashOnHand?.valueCurrency ?? "EUR";
@@ -77,11 +41,6 @@ export default async function CashDebtsPage() {
   const voucherCurrency = voucherOnHand?.valueCurrency ?? "EUR";
   const treasury = accountTotals.total + cashValue + voucherValue;
   const net = treasury - totalDebts;
-  const evolution = mergeEvolution(
-    cashHistory.map((point) => ({ date: point.valuedAt, balance: point.value })),
-    debtHistory,
-    voucherHistory.map((point) => ({ date: point.valuedAt, balance: point.value })),
-  );
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">

@@ -357,3 +357,13 @@ export interface UserSession {
   createdAt: string;
   lastSeenAt: string;
 }
+
+// Raw per-entity value snapshots behind the evolution charts - see
+// getValueSnapshots and lib/daily-series.ts.
+export interface ValueSnapshots {
+  accounts: import("./daily-series").Snapshot[];
+  assets: import("./daily-series").Snapshot[];
+  debts: import("./daily-series").Snapshot[];
+  cash: import("./daily-series").Snapshot[];
+  vouchers: import("./daily-series").Snapshot[];
+}

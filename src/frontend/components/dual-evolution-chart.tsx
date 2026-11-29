@@ -28,7 +28,7 @@ export function DualEvolutionChart({
   data,
   series,
 }: {
-  data: Record<string, string | number | undefined>[];
+  data: Record<string, string | number | null | undefined>[];
   series: Series[];
 }) {
   const { code, rate } = useDisplayCurrency();
@@ -37,7 +37,7 @@ export function DualEvolutionChart({
     series.map((s) => [s.key, { label: s.label, color: s.color }]),
   );
   const convertedData = data.map((point) => {
-    const converted: Record<string, string | number | undefined> = { ...point };
+    const converted: Record<string, string | number | null | undefined> = { ...point };
     for (const s of series) {
       const value = point[s.key];
       if (typeof value === "number") {
