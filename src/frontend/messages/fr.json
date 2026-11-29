@@ -808,7 +808,23 @@
     "totalOverage": "Dépassement total",
     "history": "6 derniers mois",
     "averageOverall": "Moyenne globale/mois :",
-    "averagePeriod": "Moyenne période/mois :"
+    "averagePeriod": "Moyenne période/mois :",
+    "historyDialog": {
+      "open": "Historique du budget",
+      "title": "{category} - historique",
+      "description": "Dépenses mensuelles depuis la première transaction, comparées au budget actuel de {amount}.",
+      "loading": "Chargement de l'historique…",
+      "error": "Impossible de charger l'historique.",
+      "months": "Mois suivis",
+      "average": "Moyenne mensuelle",
+      "overMonths": "Mois en dépassement",
+      "highest": "Mois le plus élevé",
+      "budgetLine": "Budget",
+      "month": "Mois",
+      "spent": "Dépensé",
+      "difference": "vs budget",
+      "used": "Utilisé"
+    }
   },
   "subscriptions": {
     "title": "Abonnements",

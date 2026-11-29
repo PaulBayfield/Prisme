@@ -3,7 +3,8 @@
 import * as demo from "./demo/actions";
 import { isDemoMode } from "./env";
 import * as real from "./actions.real";
-import type { CategoryUseCase, TransactionFilters, UserSession } from "./types";
+import { getBudgetHistory, getCurrentUserId, getEarliestTransactionYear } from "./data";
+import type { BudgetHistoryPoint, CategoryUseCase, TransactionFilters, UserSession } from "./types";
 
 // Selects between the real (Postgres-backed) and demo (in-memory fixture)
 // implementations based on DEMO_MODE - mirrors lib/data.ts.
@@ -250,4 +251,22 @@ export async function revokeOtherSessions(): Promise<void> {
 
 export async function setSessionDuration(seconds: number): Promise<void> {
   return isDemoMode ? demo.setSessionDuration(seconds) : real.setSessionDuration(seconds);
+}
+
+// Every month of spending for one budget's category (and its subcategories),
+// from the first month with any transaction on record to this month - loaded
+// on demand by the budget history dialog (components/budget-history-dialog.tsx)
+// rather than shipped with the budgets page, which only needs the last 6.
+export async function loadBudgetHistory(categoryId: number): Promise<BudgetHistoryPoint[]> {
+  if (!Number.isInteger(categoryId) || categoryId <= 0) throw new Error("Invalid category");
+  const userId = await getCurrentUserId();
+  const earliestYear = await getEarliestTransactionYear(userId);
+  const now = new Date();
+  const monthsBack = earliestYear ? Math.max(1, (now.getFullYear() - earliestYear) * 12 + now.getMonth() + 1) : 6;
+  const history = await getBudgetHistory(userId, monthsBack);
+  const points = history[categoryId] ?? [];
+  // Starts at January of the first year with data - drop the empty months
+  // before this category's first spend.
+  const first = points.findIndex((point) => point.spent > 0);
+  return first === -1 ? points.slice(-1) : points.slice(first);
 }

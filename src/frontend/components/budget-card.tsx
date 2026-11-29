@@ -2,6 +2,7 @@ import { Progress as ProgressPrimitive } from "@base-ui/react/progress";
 import { getTranslations } from "next-intl/server";
 
 import { BudgetHistoryChart } from "@/components/budget-history-chart";
+import { BudgetHistoryDialog } from "@/components/budget-history-dialog";
 import { DeleteBudgetButton } from "@/components/delete-budget-button";
 import { EditBudgetDialog } from "@/components/edit-budget-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +40,7 @@ export async function BudgetCard({
           ) : null}
         </div>
         <div className="flex items-center gap-0.5">
+          <BudgetHistoryDialog budget={budget} />
           <EditBudgetDialog budget={budget} />
           <DeleteBudgetButton budgetId={budget.id} categoryName={budget.categoryName} />
         </div>

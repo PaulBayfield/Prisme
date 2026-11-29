@@ -808,7 +808,23 @@
     "totalOverage": "Total overage",
     "history": "Last 6 months",
     "averageOverall": "Overall avg/mo:",
-    "averagePeriod": "Period avg/mo:"
+    "averagePeriod": "Period avg/mo:",
+    "historyDialog": {
+      "open": "Budget history",
+      "title": "{category} - history",
+      "description": "Monthly spending since the first transaction, compared with the current budget of {amount}.",
+      "loading": "Loading history…",
+      "error": "Couldn't load the history.",
+      "months": "Months tracked",
+      "average": "Monthly average",
+      "overMonths": "Months over budget",
+      "highest": "Highest month",
+      "budgetLine": "Budget",
+      "month": "Month",
+      "spent": "Spent",
+      "difference": "vs. budget",
+      "used": "Used"
+    }
   },
   "subscriptions": {
     "title": "Subscriptions",
