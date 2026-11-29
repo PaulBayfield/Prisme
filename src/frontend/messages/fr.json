@@ -39,7 +39,7 @@
     },
     "categories": {
       "title": "Catégories de transactions",
-      "description": "Organisez vos transactions par catégories, avec une couleur par catégorie principale."
+      "description": "Organisez vos transactions par catégories. Chaque catégorie a sa propre couleur ; une sous-catégorie peut aussi reprendre celle de sa catégorie parente."
     },
     "useCases": {
       "title": "Fonctionnalités",
@@ -203,7 +203,10 @@
           "label": "Thème",
           "desc": "Choisissez Système, Clair, Sombre, Rosé Pine, Rosé Pine Dawn ou l'un de vos thèmes personnalisés dans Réglages → Préférences - synchronisé avec vos autres apps bayfield.dev."
         },
-        "categories": { "label": "Catégories", "desc": "Organisez vos transactions par catégories personnalisées, avec une couleur par catégorie principale, depuis Réglages → Catégories." }
+        "categories": {
+          "label": "Catégories",
+          "desc": "Organisez vos transactions par catégories personnalisées, chacune avec son nom et sa couleur, depuis Réglages → Catégories."
+        }
       }
     },
     "pages": {
@@ -667,7 +670,10 @@
     "empty": "Aucune catégorie pour le moment.",
     "edit": "Modifier",
     "deleteTitle": "Supprimer « {name} » ?",
-    "deleteDescription": "Les transactions de cette catégorie ne seront plus catégorisées. Cette action est irréversible."
+    "deleteDescription": "Les transactions de cette catégorie ne seront plus catégorisées. Cette action est irréversible.",
+    "useParentColor": "Comme le parent",
+    "inheritsParentColor": "Utilise la couleur de la catégorie parente",
+    "ownColor": "Couleur propre"
   },
   "categoryUseCasePicker": {
     "noCategory": "Aucune catégorie",

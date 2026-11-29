@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -26,6 +26,20 @@ import type { Category } from "@/lib/types";
 
 const DEFAULT_COLOR = "ef4444";
 
+const stripHash = (color: string) => color.replace(/^#/, "");
+
+// "Same as parent" button for a sub-category's color - a sub-category with
+// no color of its own (null) uses its parent's.
+function InheritColorButton({ onClick }: { onClick: () => void }) {
+  const t = useTranslations("categoryManagement");
+  return (
+    <Button variant="ghost" size="sm" onClick={onClick} className="h-7 gap-1.5 text-xs">
+      <RotateCcw className="size-3.5" />
+      {t("useParentColor")}
+    </Button>
+  );
+}
+
 export function CategoryManagement({ categories }: { categories: Category[] }) {
   const t = useTranslations("categoryManagement");
   const tCommon = useTranslations("common");
@@ -33,9 +47,13 @@ export function CategoryManagement({ categories }: { categories: Category[] }) {
   const [name, setName] = useState("");
   const [parentId, setParentId] = useState<string>("none");
   const [color, setColor] = useState<string>(DEFAULT_COLOR);
+  // A new sub-category inherits its parent's color unless one is picked.
+  const [childColor, setChildColor] = useState<string | null>(null);
 
   const roots = categories.filter((category) => category.parentId === null);
   const childrenOf = (id: number) => categories.filter((category) => category.parentId === id);
+
+  const selectedParent = parentId === "none" ? null : categories.find((category) => String(category.id) === parentId);
 
   const parentItems = [
     { value: "none", label: t("noParent") },
@@ -52,10 +70,11 @@ export function CategoryManagement({ categories }: { categories: Category[] }) {
       try {
         await createCategory({
           name,
-          color: `#${color}`,
-          parentId: parentId === "none" ? null : Number(parentId),
+          color: selectedParent ? (childColor ? `#${childColor}` : null) : `#${color}`,
+          parentId: selectedParent ? selectedParent.id : null,
         });
         setName("");
+        setChildColor(null);
         toast.success(t("createSuccess"));
       } catch (error) {
         toast.error(error instanceof Error ? error.message : t("createError"));
@@ -101,7 +120,15 @@ export function CategoryManagement({ categories }: { categories: Category[] }) {
           </div>
           <div className="space-y-1.5">
             <Label>{t("parentCategory")}</Label>
-            <Select items={parentItems} value={parentId} onValueChange={(value) => value && setParentId(value)}>
+            <Select
+              items={parentItems}
+              value={parentId}
+              onValueChange={(value) => {
+                if (!value) return;
+                setParentId(value);
+                setChildColor(null);
+              }}
+            >
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
@@ -116,12 +143,24 @@ export function CategoryManagement({ categories }: { categories: Category[] }) {
           </div>
         </div>
 
-        {parentId === "none" ? (
+        {selectedParent ? (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label>{t("color")}</Label>
+              {childColor ? (
+                <InheritColorButton onClick={() => setChildColor(null)} />
+              ) : (
+                <span className="text-xs text-muted-foreground">{t("inheritsParentColor")}</span>
+              )}
+            </div>
+            <ColorPicker value={childColor ?? stripHash(selectedParent.effectiveColor)} onChange={setChildColor} />
+          </div>
+        ) : (
           <div className="space-y-1.5">
             <Label>{t("color")}</Label>
             <ColorPicker value={color} onChange={setColor} />
           </div>
-        ) : null}
+        )}
 
         <Button size="sm" className="w-fit" onClick={handleCreate} disabled={isPending}>
           <Plus className="size-4" />
@@ -141,7 +180,6 @@ export function CategoryManagement({ categories }: { categories: Category[] }) {
                 onDelete={() => handleDelete(root.id)}
                 className="p-3"
                 dotClassName="size-3"
-                editableColor
               />
               {childrenOf(root.id).length > 0 ? (
                 <div className="flex flex-col gap-1 border-t px-3 py-2">
@@ -153,6 +191,7 @@ export function CategoryManagement({ categories }: { categories: Category[] }) {
                       onDelete={() => handleDelete(child.id)}
                       className="py-1 pl-4"
                       dotClassName="size-2.5"
+                      parentColor={root.effectiveColor}
                       muted
                     />
                   ))}
@@ -173,20 +212,25 @@ interface CategoryRowProps {
   className?: string;
   dotClassName?: string;
   muted?: boolean;
-  editableColor?: boolean;
+  // Set for a sub-category: its color can then be cleared back to this one.
+  parentColor?: string;
 }
 
-function CategoryRow({ category, onUpdate, onDelete, className, dotClassName, muted, editableColor }: CategoryRowProps) {
+function CategoryRow({ category, onUpdate, onDelete, className, dotClassName, muted, parentColor }: CategoryRowProps) {
   const t = useTranslations("categoryManagement");
   const tCommon = useTranslations("common");
   const [isEditing, setIsEditing] = useState(false);
   const [draftName, setDraftName] = useState(category.name);
-  const [draftColor, setDraftColor] = useState(() => (category.color ?? DEFAULT_COLOR).replace(/^#/, ""));
+  const isChild = parentColor !== undefined;
+  // null = no color of its own (a sub-category using its parent's).
+  const initialColor = () => (category.color ? stripHash(category.color) : isChild ? null : DEFAULT_COLOR);
+  const [draftColor, setDraftColor] = useState<string | null>(initialColor);
 
   function save() {
     const trimmed = draftName.trim();
-    const nextColor = editableColor ? `#${draftColor}` : category.color;
-    if (trimmed && (trimmed !== category.name || nextColor !== category.color)) {
+    const nextColor = draftColor ? `#${draftColor}` : null;
+    const colorChanged = (nextColor?.toLowerCase() ?? null) !== (category.color?.toLowerCase() ?? null);
+    if (trimmed && (trimmed !== category.name || colorChanged)) {
       onUpdate({ name: trimmed, color: nextColor });
     }
     setIsEditing(false);
@@ -194,15 +238,17 @@ function CategoryRow({ category, onUpdate, onDelete, className, dotClassName, mu
 
   function cancel() {
     setDraftName(category.name);
-    setDraftColor((category.color ?? DEFAULT_COLOR).replace(/^#/, ""));
+    setDraftColor(initialColor());
     setIsEditing(false);
   }
+
+  const previewColor = draftColor ? `#${draftColor}` : (parentColor ?? category.effectiveColor);
 
   if (isEditing) {
     return (
       <div className={`flex flex-col gap-2 ${className}`}>
         <div className="flex flex-1 items-center gap-2">
-          <span className={`shrink-0 rounded-full ${dotClassName}`} style={{ backgroundColor: category.effectiveColor }} />
+          <span className={`shrink-0 rounded-full ${dotClassName}`} style={{ backgroundColor: previewColor }} />
           <Input
             autoFocus
             value={draftName}
@@ -224,11 +270,17 @@ function CategoryRow({ category, onUpdate, onDelete, className, dotClassName, mu
             </Button>
           </div>
         </div>
-        {editableColor ? (
-          <div className="pl-5">
-            <ColorPicker value={draftColor} onChange={setDraftColor} />
-          </div>
-        ) : null}
+        <div className="space-y-1.5 pl-5">
+          {isChild ? (
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">
+                {draftColor ? t("ownColor") : t("inheritsParentColor")}
+              </span>
+              {draftColor ? <InheritColorButton onClick={() => setDraftColor(null)} /> : null}
+            </div>
+          ) : null}
+          <ColorPicker value={draftColor ?? stripHash(previewColor)} onChange={setDraftColor} />
+        </div>
       </div>
     );
   }

@@ -50,8 +50,9 @@ export async function createCategory(input: {
     }
   }
 
-  // Sub-categories inherit their parent's color rather than setting their own.
-  const color = input.parentId === null ? input.color : null;
+  // Any category can have its own color; a sub-category created without one
+  // (null) inherits its parent's (effective_color in getCategories).
+  const color = input.color;
 
   try {
     await pool.query("INSERT INTO categories (user_id, parent_id, name, color) VALUES ($1, $2, $3, $4)", [
@@ -89,12 +90,13 @@ export async function updateCategory(
   }
 
   try {
-    // Sub-categories inherit their parent's color, so only root categories
-    // (parent_id IS NULL) get their color updated here.
+    // Any category's color can be changed. For a sub-category, null means
+    // "same as the parent" (effective_color falls back up the tree); a root
+    // category always keeps a color, so null leaves its current one.
     const { rowCount } = await pool.query(
       `UPDATE categories
        SET name = $1,
-           color = CASE WHEN parent_id IS NULL THEN $2 ELSE color END,
+           color = CASE WHEN parent_id IS NULL THEN COALESCE($2, color) ELSE $2 END,
            updated_at = now()
        WHERE id = $3 AND user_id = $4`,
       [trimmed, input.color, categoryId, userId],

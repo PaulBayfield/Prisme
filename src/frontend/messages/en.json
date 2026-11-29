@@ -39,7 +39,7 @@
     },
     "categories": {
       "title": "Transaction categories",
-      "description": "Organize your transactions into categories, with one color per parent category."
+      "description": "Organize your transactions into categories. Every category has its own color; a sub-category can also use its parent's."
     },
     "useCases": {
       "title": "Features",
@@ -203,7 +203,10 @@
           "label": "Theme",
           "desc": "Choose System, Light, Dark, Rosé Pine, Rosé Pine Dawn or one of your custom themes in Settings → Preferences - synced with your other bayfield.dev apps."
         },
-        "categories": { "label": "Categories", "desc": "Organize your transactions into custom categories, with one color per parent category, from Settings → Categories." }
+        "categories": {
+          "label": "Categories",
+          "desc": "Organize your transactions into custom categories, each with its own name and color, from Settings → Categories."
+        }
       }
     },
     "pages": {
@@ -667,7 +670,10 @@
     "empty": "No categories yet.",
     "edit": "Edit",
     "deleteTitle": "Delete \"{name}\"?",
-    "deleteDescription": "Transactions in this category will no longer be categorized. This action is irreversible."
+    "deleteDescription": "Transactions in this category will no longer be categorized. This action is irreversible.",
+    "useParentColor": "Same as parent",
+    "inheritsParentColor": "Uses the parent category's color",
+    "ownColor": "Own color"
   },
   "categoryUseCasePicker": {
     "noCategory": "No category",

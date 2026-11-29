@@ -30,6 +30,7 @@ import {
   debtDefs,
   debtValues,
   dismissedAlertDefs,
+  effectiveColorOf,
   findCategory,
   ignoredRecurringDefs,
   savingsGoalDefs,
@@ -56,7 +57,7 @@ export async function createCategory(input: { name: string; color: string | null
     id: allocCategoryId(),
     parentId: input.parentId,
     name,
-    color: input.parentId === null ? input.color : null,
+    color: input.color,
   });
   revalidatePath("/", "layout");
 }
@@ -84,9 +85,9 @@ export async function updateCategory(
     throw await serverError("duplicateCategoryName");
   }
   category.name = trimmed;
-  if (category.parentId === null) {
-    category.color = input.color;
-  }
+  // Same rule as data.real.ts: null = "same as parent" for a sub-category,
+  // and leaves a root category's color unchanged.
+  category.color = category.parentId === null ? (input.color ?? category.color) : input.color;
   revalidatePath("/", "layout");
 }
 
@@ -95,7 +96,7 @@ export async function addTransactionCategory(rowId: number, categoryId: number):
   const category = findCategory(categoryId);
   if (!transaction || !category) throw await serverError("invalidTransactionOrCategory");
   if (!transaction.categories.some((c) => c.id === categoryId)) {
-    transaction.categories.push({ id: category.id, name: category.name, color: category.color ?? "#94a3b8" });
+    transaction.categories.push({ id: category.id, name: category.name, color: effectiveColorOf(category.id) });
   }
   transaction.predictedCategories = [];
   revalidatePath("/", "layout");
@@ -136,7 +137,7 @@ export async function acceptPredictedCategory(rowId: number, categoryId: number)
   const category = findCategory(categoryId);
   if (!transaction || !category) throw await serverError("invalidTransactionOrCategory");
   if (!transaction.categories.some((c) => c.id === categoryId)) {
-    transaction.categories.push({ id: category.id, name: category.name, color: category.color ?? "#94a3b8" });
+    transaction.categories.push({ id: category.id, name: category.name, color: effectiveColorOf(category.id) });
   }
   transaction.predictedCategories = transaction.predictedCategories.filter((c) => c.id !== categoryId);
   revalidatePath("/", "layout");
