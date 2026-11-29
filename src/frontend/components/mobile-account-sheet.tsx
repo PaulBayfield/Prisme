@@ -1,36 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { LogOut } from "lucide-react";
+import { LogOut, Settings, User } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { signOut, useSession } from "next-auth/react";
 
-import { AccountDialog } from "@/components/account-dialog";
+import { useAppShell } from "@/components/app-shell";
 import HelpDialog from "@/components/help-dialog";
-import { SettingsDialog } from "@/components/settings-dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-import type { Account, AssignedCategory, Category, CategoryUseCase } from "@/lib/types";
 
-export function MobileAccountSheet({
-  accounts,
-  categories,
-  categoryUseCases,
-  hasLclCredentials,
-  isDemoMode,
-  initialLowBalanceThreshold,
-}: {
-  accounts: Account[];
-  categories: Category[];
-  categoryUseCases: Record<CategoryUseCase, AssignedCategory[]>;
-  hasLclCredentials: boolean;
-  isDemoMode: boolean;
-  initialLowBalanceThreshold: number;
-}) {
+export function MobileAccountSheet() {
   const t = useTranslations("account");
   const tNav = useTranslations("nav");
+  const tSettings = useTranslations("settings");
+  const { openSettings } = useAppShell();
   const { data: session } = useSession();
   const [open, setOpen] = useState(false);
 
@@ -72,17 +58,26 @@ export function MobileAccountSheet({
           <div className="flex-1 overflow-y-auto p-3">
             <SidebarMenu className="gap-1">
               <SidebarMenuItem>
-                <AccountDialog trigger={<SidebarMenuButton />} />
+                <SidebarMenuButton
+                  onClick={() => {
+                    setOpen(false);
+                    openSettings("profile");
+                  }}
+                >
+                  <User />
+                  <span>{tSettings("sections.profile")}</span>
+                </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SettingsDialog
-                  accounts={accounts}
-                  categories={categories}
-                  categoryUseCases={categoryUseCases}
-                  hasLclCredentials={hasLclCredentials}
-                  isDemoMode={isDemoMode}
-                  initialLowBalanceThreshold={initialLowBalanceThreshold}
-                />
+                <SidebarMenuButton
+                  onClick={() => {
+                    setOpen(false);
+                    openSettings();
+                  }}
+                >
+                  <Settings />
+                  <span>{tSettings("trigger")}</span>
+                </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <HelpDialog />

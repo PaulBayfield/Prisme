@@ -13,7 +13,7 @@ import { encodeDateRangeCookieValue, RANGE_COOKIE_NAME } from "./date-range";
 import { DEBT_TYPES } from "./debt-types";
 import { pool } from "./db";
 import { DISPLAY_CURRENCY_COOKIE } from "./display-currency";
-import { LOCALE_COOKIE } from "../i18n/request";
+import { isLocalePreference, LOCALE_COOKIE } from "../i18n/request";
 import { LOW_BALANCE_THRESHOLD_COOKIE } from "./low-balance-threshold";
 import { serverError } from "./server-error";
 import { isSessionDuration, SESSION_DURATION_COOKIE } from "./session-duration";
@@ -800,6 +800,7 @@ export async function setLowBalanceThresholdCookie(amount: number): Promise<void
 }
 
 export async function setLocaleCookie(locale: string): Promise<void> {
+  if (!isLocalePreference(locale)) throw new Error("Invalid locale");
   const store = await cookies();
   store.set(LOCALE_COOKIE, locale, {
     path: "/",

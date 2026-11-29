@@ -6,7 +6,6 @@ import {
   Activity,
   ArrowLeftRight,
   ArrowRightLeft,
-  ArrowUpRight,
   BookOpen,
   Boxes,
   Bug,
@@ -14,13 +13,9 @@ import {
   CircleHelp,
   Cog,
   FlaskConical,
-  FolderGit2,
   GitCommitVertical,
   Hammer,
   History,
-  Info,
-  Keyboard,
-  KeyRound,
   Landmark,
   LayoutDashboard,
   LayoutGrid,
@@ -48,7 +43,7 @@ import { cn } from "@/lib/utils";
 
 import { SidebarMenuButton } from "./ui/sidebar";
 
-type Section = "overview" | "pages" | "shortcuts" | "about" | "changelog";
+type Section = "overview" | "pages" | "changelog";
 
 const CHANGELOG_TYPE_ICON: Record<ChangelogEntryType, LucideIcon> = {
   feat: Sparkles,
@@ -80,19 +75,6 @@ const PAGE_ICONS: { key: string; icon: LucideIcon }[] = [
 ];
 
 const OVERVIEW_POINT_KEYS = ["liveData", "dateFilter", "privacyMode", "theme", "categories"] as const;
-
-const SHORTCUTS = [{ keys: ["Ctrl", "B"], descKey: "toggleSidebar" as const }];
-
-const PROJECT_LINKS = [
-  { icon: FolderGit2, labelKey: "githubRepo" as const, href: "https://github.com/PaulBayfield/Prisme" },
-  { icon: Bug, labelKey: "reportIssue" as const, href: "https://github.com/PaulBayfield/Prisme/issues" },
-];
-
-const EXTERNAL_SERVICES = [
-  { icon: Landmark, label: "LCL", descKey: "lcl" as const, href: "https://www.lcl.fr/" },
-  { icon: KeyRound, label: "Authentik", descKey: "authentik" as const, href: "https://goauthentik.io" },
-  { icon: ArrowRightLeft, label: "Frankfurter", descKey: "frankfurter" as const, href: "https://frankfurter.dev" },
-];
 
 function SectionNav({
   active,
@@ -128,14 +110,6 @@ function SectionNav({
         </button>
       ))}
     </div>
-  );
-}
-
-function Kbd({ children }: { children: React.ReactNode }) {
-  return (
-    <kbd className="inline-flex min-w-[1.75rem] items-center justify-center rounded border border-border bg-muted px-2 py-0.5 font-mono text-xs font-medium">
-      {children}
-    </kbd>
   );
 }
 
@@ -246,8 +220,6 @@ const HelpDialog = () => {
   const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
     { id: "overview", label: t("sections.overview"), icon: LayoutDashboard },
     { id: "pages", label: t("sections.pages"), icon: LayoutGrid },
-    { id: "shortcuts", label: t("sections.shortcuts"), icon: Keyboard },
-    { id: "about", label: t("sections.about"), icon: Info },
     { id: "changelog", label: t("sections.changelog"), icon: History },
   ];
 
@@ -302,92 +274,6 @@ const HelpDialog = () => {
                         </p>
                       </div>
                     </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            {section === "shortcuts" ? (
-              <div className="space-y-6">
-                <div>
-                  <h3 className="text-base font-semibold">{t("shortcuts.title")}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{t("shortcuts.description")}</p>
-                </div>
-                <div className="space-y-2">
-                  {SHORTCUTS.map(({ keys, descKey }) => (
-                    <div key={descKey} className="flex items-center justify-between rounded-lg border px-4 py-3">
-                      <span className="text-sm">{t(`shortcuts.${descKey}`)}</span>
-                      <div className="flex items-center gap-1">
-                        {keys.map((key, index) => (
-                          <span key={key} className="flex items-center gap-1">
-                            <Kbd>{key}</Kbd>
-                            {index < keys.length - 1 && <span className="text-xs text-muted-foreground">+</span>}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-
-            {section === "about" ? (
-              <div className="space-y-6">
-                <div>
-                  <h3 className="text-base font-semibold">{t("aboutTitle")}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{t("about.description")}</p>
-                </div>
-
-                <div className="flex items-center justify-between rounded-lg border p-4">
-                  <p className="text-sm font-medium">{t("about.version")}</p>
-                  <Badge variant="outline">v{process.env.NEXT_PUBLIC_APP_VERSION}</Badge>
-                </div>
-
-                <div className="rounded-lg border p-4">
-                  <p className="text-sm font-medium">{t("about.credits")}</p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">{t("about.createdBy")}</p>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">{t("about.externalApis")}</p>
-                  {EXTERNAL_SERVICES.map(({ icon: Icon, label, descKey, href }) => (
-                    <a
-                      key={href}
-                      href={href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm transition-colors hover:bg-muted"
-                    >
-                      <span className="flex items-start gap-2">
-                        <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                        <span>
-                          <span className="block font-medium">{label}</span>
-                          <span className="block text-xs text-muted-foreground">
-                            {t(`about.services.${descKey}`)}
-                          </span>
-                        </span>
-                      </span>
-                      <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" />
-                    </a>
-                  ))}
-                </div>
-
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">{t("about.links")}</p>
-                  {PROJECT_LINKS.map(({ icon: Icon, labelKey, href }) => (
-                    <a
-                      key={href}
-                      href={href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center justify-between rounded-lg border px-4 py-3 text-sm transition-colors hover:bg-muted"
-                    >
-                      <span className="flex items-center gap-2">
-                        <Icon className="size-4 text-muted-foreground" />
-                        {t(`about.${labelKey}`)}
-                      </span>
-                      <ArrowUpRight className="size-4 text-muted-foreground" />
-                    </a>
                   ))}
                 </div>
               </div>

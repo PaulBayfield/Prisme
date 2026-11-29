@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
 
-import { NAV_ITEMS, NAV_ITEMS_SYSTEM, NAV_ITEMS_TOOLS, isNavItemActive } from "@/components/app-sidebar";
+import { NAV_ITEMS, NAV_ITEMS_SYSTEM, NAV_ITEMS_TOOLS, isNavItemActive } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";

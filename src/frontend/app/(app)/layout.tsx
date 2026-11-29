@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { AppShellProvider } from "@/components/app-shell";
 import { AppSidebar } from "@/components/app-sidebar";
 import { BlurProvider } from "@/components/blur-provider";
 import { DisplayCurrencyProvider } from "@/components/display-currency-provider";
@@ -7,6 +8,7 @@ import { ResumeRefresh } from "@/components/resume-refresh";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { getLocalePreference } from "@/i18n/request";
 import { getActiveAlerts } from "@/lib/alerts";
 import { getDateRangeCookieValue } from "@/lib/date-range";
 import {
@@ -47,6 +49,7 @@ export default async function AppLayout({
   const initialFilters = await getTransactionFiltersFromCookies();
   const displayCurrency = await getDisplayCurrency();
   const initialLowBalanceThreshold = await getLowBalanceThreshold();
+  const localePreference = await getLocalePreference();
 
   return (
     <DisplayCurrencyProvider code={displayCurrency.code} rate={displayCurrency.rate}>
@@ -54,31 +57,29 @@ export default async function AppLayout({
       <BlurProvider>
         <TooltipProvider delay={200}>
           <SidebarProvider>
-            <AppSidebar
+            <AppShellProvider
               accounts={accounts}
               categories={categories}
               categoryUseCases={categoryUseCases}
               hasLclCredentials={hasLclCredentials}
               isDemoMode={isDemoMode}
               initialLowBalanceThreshold={initialLowBalanceThreshold}
-            />
-            <SidebarInset>
-              <SiteHeader
-                initialRange={initialRange}
-                initialSyncStatus={initialSyncStatus}
-                initialFilters={initialFilters}
-                initialAlerts={initialAlerts}
-                accounts={accounts}
-                categories={categories}
-                categoryUseCases={categoryUseCases}
-                hasLclCredentials={hasLclCredentials}
-                isDemoMode={isDemoMode}
-                initialLowBalanceThreshold={initialLowBalanceThreshold}
-              />
-              <div className="flex flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6">
-                {children}
-              </div>
-            </SidebarInset>
+              localePreference={localePreference}
+            >
+              <AppSidebar />
+              <SidebarInset>
+                <SiteHeader
+                  initialRange={initialRange}
+                  initialSyncStatus={initialSyncStatus}
+                  initialFilters={initialFilters}
+                  initialAlerts={initialAlerts}
+                  accounts={accounts}
+                  categories={categories}
+                  isDemoMode={isDemoMode}
+                />
+                <div className="flex flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6">{children}</div>
+              </SidebarInset>
+            </AppShellProvider>
           </SidebarProvider>
         </TooltipProvider>
       </BlurProvider>

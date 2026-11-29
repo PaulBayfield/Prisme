@@ -2,7 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* Rosé Pine is a dark theme too, so dark: utilities apply under it as well -
+   see components/theme-provider.tsx for the five themes. */
+@custom-variant dark (&:is(.dark *, .rosepine *));
 
 @theme inline {
   --color-background: var(--background);
@@ -88,6 +90,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: #0a1628;
   --foreground: #f1f5f9;
   --card: #101d33;
@@ -121,6 +124,82 @@
   --sidebar-accent-foreground: #f1f5f9;
   --sidebar-border: rgba(255, 255, 255, 0.08);
   --sidebar-ring: #3b82f6;
+}
+
+/* Rosé Pine / Rosé Pine Dawn (https://rosepinetheme.com) - the two extra
+   themes shared by every *.bayfield.dev app. */
+.rosepine {
+  color-scheme: dark;
+  --background: #191724;
+  --foreground: #e0def4;
+  --card: #1f1d2e;
+  --card-foreground: #e0def4;
+  --popover: #1f1d2e;
+  --popover-foreground: #e0def4;
+  --primary: #c4a7e7;
+  --primary-foreground: #191724;
+  --secondary: #26233a;
+  --secondary-foreground: #e0def4;
+  --muted: #26233a;
+  --muted-foreground: #908caa;
+  --accent: #26233a;
+  --accent-foreground: #e0def4;
+  --destructive: #eb6f92;
+  --border: #403d52;
+  --input: #403d52;
+  --ring: #c4a7e7;
+  --chart-1: #c4a7e7;
+  --chart-2: #9ccfd8;
+  --chart-3: #f6c177;
+  --chart-4: #ebbcba;
+  --chart-5: #31748f;
+  --positive: #9ccfd8;
+  --negative: #eb6f92;
+  --sidebar: #1f1d2e;
+  --sidebar-foreground: #e0def4;
+  --sidebar-primary: #c4a7e7;
+  --sidebar-primary-foreground: #191724;
+  --sidebar-accent: #26233a;
+  --sidebar-accent-foreground: #e0def4;
+  --sidebar-border: #403d52;
+  --sidebar-ring: #c4a7e7;
+}
+
+.rosepine-dawn {
+  color-scheme: light;
+  --background: #faf4ed;
+  --foreground: #575279;
+  --card: #fffaf3;
+  --card-foreground: #575279;
+  --popover: #fffaf3;
+  --popover-foreground: #575279;
+  --primary: #907aa9;
+  --primary-foreground: #fffaf3;
+  --secondary: #f2e9e1;
+  --secondary-foreground: #575279;
+  --muted: #f2e9e1;
+  --muted-foreground: #797593;
+  --accent: #f2e9e1;
+  --accent-foreground: #575279;
+  --destructive: #b4637a;
+  --border: #dfdad9;
+  --input: #dfdad9;
+  --ring: #907aa9;
+  --chart-1: #907aa9;
+  --chart-2: #286983;
+  --chart-3: #ea9d34;
+  --chart-4: #d7827e;
+  --chart-5: #56949f;
+  --positive: #286983;
+  --negative: #b4637a;
+  --sidebar: #fffaf3;
+  --sidebar-foreground: #575279;
+  --sidebar-primary: #907aa9;
+  --sidebar-primary-foreground: #fffaf3;
+  --sidebar-accent: #f2e9e1;
+  --sidebar-accent-foreground: #575279;
+  --sidebar-border: #dfdad9;
+  --sidebar-ring: #907aa9;
 }
 
 @layer base {

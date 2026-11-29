@@ -20,37 +20,15 @@
     "trigger": "Réglages",
     "title": "Réglages",
     "sections": {
-      "appearance": "Apparence",
-      "privacy": "Confidentialité",
-      "currency": "Devise",
-      "language": "Langue",
+      "profile": "Profil",
+      "security": "Sécurité",
+      "data": "Données",
+      "preferences": "Préférences",
       "alerts": "Alertes",
       "categories": "Catégories",
       "useCases": "Fonctionnalités",
-      "account": "Compte"
-    },
-    "appearance": {
-      "title": "Apparence",
-      "description": "Personnalisez l'apparence du tableau de bord.",
-      "theme": "Thème"
-    },
-    "privacy": {
-      "title": "Confidentialité",
-      "description": "Contrôlez les informations sensibles affichées à l'écran.",
-      "hideAmountsLabel": "Masquer les montants",
-      "hideAmountsDescription": "Masque les valeurs monétaires par défaut. Basculez individuellement avec l'icône d'œil dans l'en-tête."
-    },
-    "currency": {
-      "title": "Devise",
-      "description": "Toutes les données sont enregistrées en euros - choisissez une devise d'affichage pour convertir automatiquement les montants sur l'ensemble du site, au taux du jour.",
-      "displayCurrency": "Devise d'affichage"
-    },
-    "language": {
-      "title": "Langue",
-      "description": "Choisissez la langue de l'interface.",
-      "label": "Langue de l'interface",
-      "fr": "Français",
-      "en": "Anglais"
+      "shortcuts": "Raccourcis",
+      "about": "À propos"
     },
     "alerts": {
       "title": "Alertes",
@@ -74,14 +52,67 @@
       "savingsDescription": "Catégories comptées comme épargne (Insights)."
     },
     "account": {
-      "title": "Compte",
-      "description": "Gérez votre compte Prisme.",
+      "title": "Données",
+      "description": "Connexion bancaire, visibilité des comptes et votre compte Prisme.",
       "bankConnectionLabel": "Connexion bancaire",
       "bankConnectionDescription": "Mettez à jour vos identifiants LCL si votre session a expiré ou si la synchronisation a cessé de fonctionner.",
       "visibilityLabel": "Comptes exclus",
       "visibilityDescription": "Excluez les comptes dont vous n'êtes pas titulaire (ex. procuration) : ils ne seront plus pris en compte dans le tableau de bord, les budgets, les rapports ni la catégorisation automatique, mais resteront visibles dans la liste des comptes.",
       "deleteAccountLabel": "Supprimer mon compte",
       "deleteAccountDescription": "Supprime définitivement votre compte et toutes les données associées : comptes synchronisés, transactions, catégories, budgets, patrimoine, dettes et espèces. Cette action est irréversible."
+    },
+    "groups": {
+      "account": "Compte",
+      "preferences": "Préférences",
+      "app": "Prisme"
+    },
+    "version": "Version {version}",
+    "updateShort": "Mise à jour",
+    "preferences": {
+      "title": "Préférences",
+      "description": "Apparence, langue et options d'affichage pour cet appareil.",
+      "theme": "Thème",
+      "themeDescription": "Système suit le mode clair/sombre de votre appareil. Les thèmes personnalisés s'appliquent par-dessus leur thème de base.",
+      "language": "Langue",
+      "languageDescription": "Automatique suit la langue de votre navigateur.",
+      "languageAuto": "Automatique ({language})",
+      "languages": {
+        "fr": "Français",
+        "en": "Anglais"
+      },
+      "currency": "Devise d'affichage",
+      "currencyDescription": "Toutes les données sont enregistrées en euros - les montants de tout le site sont convertis au taux du jour.",
+      "hideAmounts": "Masquer les montants",
+      "hideAmountsDescription": "Floute les valeurs monétaires, pour un partage d'écran ou une capture. Basculez à tout moment avec H ou l'icône d'œil dans l'en-tête."
+    },
+    "shortcuts": {
+      "title": "Raccourcis clavier",
+      "description": "Accélérez les actions courantes sans passer par la souris."
+    },
+    "about": {
+      "title": "À propos de Prisme",
+      "description": "Tableau de bord personnel pour suivre vos comptes LCL, votre patrimoine et votre trésorerie.",
+      "version": "Version",
+      "checking": "Recherche de mises à jour…",
+      "notChecked": "Pas encore vérifié.",
+      "updateAvailable": "La version {version} est disponible.",
+      "checkFailed": "Impossible de vérifier les mises à jour.",
+      "devBuild": "Version de développement - la dernière version est {version}.",
+      "upToDate": "Prisme est à jour.",
+      "checkedAt": "Dernière vérification le {date}",
+      "whatsNew": "Nouveautés",
+      "checkForUpdates": "Rechercher des mises à jour",
+      "credits": "Crédits",
+      "createdBy": "Créé par Paul Bayfield",
+      "externalApis": "APIs externes utilisées",
+      "links": "Liens",
+      "githubRepo": "Dépôt GitHub",
+      "reportIssue": "Signaler un problème",
+      "services": {
+        "lcl": "API privée non-officielle utilisée pour synchroniser comptes et transactions.",
+        "authentik": "Fournisseur d'identité OIDC utilisé pour l'authentification (SSO).",
+        "frankfurter": "Taux de change (Banque centrale européenne) utilisés par le convertisseur de devises."
+      }
     }
   },
   "nav": {
@@ -111,13 +142,8 @@
     "openAccountMenu": "Ouvrir le menu du compte"
   },
   "account": {
-    "trigger": "Compte",
     "title": "Compte",
     "fallbackName": "Utilisateur",
-    "sections": {
-      "profile": "Profil",
-      "security": "Sécurité"
-    },
     "profile": {
       "title": "Profil",
       "description": "Informations de votre compte.",
@@ -161,8 +187,6 @@
     "sections": {
       "overview": "Aperçu",
       "pages": "Pages",
-      "shortcuts": "Raccourcis",
-      "about": "À propos",
       "changelog": "Nouveautés"
     },
     "aboutTitle": "À propos de Prisme",
@@ -171,8 +195,14 @@
       "points": {
         "liveData": { "label": "Données en direct", "desc": "Chaque page interroge la base de données à chaque chargement - rien à rafraîchir manuellement." },
         "dateFilter": { "label": "Filtre de période", "desc": "Le sélecteur de date dans l'en-tête s'applique au tableau de bord, aux transactions, aux insights, aux budgets et à la trésorerie." },
-        "privacyMode": { "label": "Mode confidentialité", "desc": "Masquez les montants avec l'icône œil de l'en-tête, ou activez-le par défaut dans Réglages → Confidentialité." },
-        "theme": { "label": "Thème", "desc": "Choisissez clair, sombre ou système dans Réglages → Apparence." },
+        "privacyMode": {
+          "label": "Mode confidentialité",
+          "desc": "Masquez les montants avec H ou l'icône d'œil dans l'en-tête, ou activez-le par défaut dans Réglages → Préférences."
+        },
+        "theme": {
+          "label": "Thème",
+          "desc": "Choisissez Système, Clair, Sombre, Rosé Pine, Rosé Pine Dawn ou l'un de vos thèmes personnalisés dans Réglages → Préférences - synchronisé avec vos autres apps bayfield.dev."
+        },
         "categories": { "label": "Catégories", "desc": "Organisez vos transactions par catégories personnalisées, avec une couleur par catégorie principale, depuis Réglages → Catégories." }
       }
     },
@@ -189,26 +219,6 @@
       "cashDebts": { "label": "Trésorerie", "desc": "Espèces en main et dettes (prêts, crédits), avec leur évolution combinée et le solde net." },
       "currencyExchange": { "label": "Change de devises", "desc": "Convertissez un montant entre deux devises au taux du jour (source : Banque centrale européenne)." },
       "monitoring": { "label": "Monitoring", "desc": "Historique des synchronisations du worker (réussies, échouées) et lancement manuel d'une synchronisation." }
-    },
-    "shortcuts": {
-      "title": "Raccourcis clavier",
-      "description": "Accélérez les actions courantes sans passer par la souris.",
-      "toggleSidebar": "Réduire / agrandir la barre latérale"
-    },
-    "about": {
-      "description": "Tableau de bord personnel pour suivre vos comptes LCL, votre patrimoine et votre trésorerie.",
-      "version": "Version",
-      "credits": "Crédits",
-      "createdBy": "Créé par Paul Bayfield",
-      "externalApis": "APIs externes utilisées",
-      "links": "Liens",
-      "githubRepo": "Dépôt GitHub",
-      "reportIssue": "Signaler un problème",
-      "services": {
-        "lcl": "API privée non-officielle utilisée pour synchroniser comptes et transactions.",
-        "authentik": "Fournisseur d'identité OIDC utilisé pour l'authentification (SSO).",
-        "frankfurter": "Taux de change (Banque centrale européenne) utilisés par le convertisseur de devises."
-      }
     },
     "changelog": {
       "title": "Nouveautés",
@@ -686,7 +696,20 @@
     "light": "Clair",
     "dark": "Sombre",
     "system": "Système",
-    "toggleTheme": "Changer de thème"
+    "rosepine": "Rosé Pine",
+    "rosepine-dawn": "Rosé Pine Dawn",
+    "manageHint": "Créez vos propres thèmes sur prefs.bayfield.dev - ils apparaissent ici et dans toutes les apps bayfield.dev.",
+    "manage": "Gérer les thèmes",
+    "sync": {
+      "label": "Synchroniser mes préférences",
+      "hint": "Partagez votre thème, vos thèmes personnalisés et votre langue avec les autres apps bayfield.dev.",
+      "checking": "Vérification de la connexion…",
+      "connected": "Synchronisé en tant que {email}.",
+      "approve": "Approuvez la connexion dans votre navigateur…",
+      "offline": "prefs.bayfield.dev est injoignable pour le moment - les changements seront synchronisés plus tard.",
+      "connect": "Connecter",
+      "disconnect": "Déconnecter"
+    }
   },
   "deleteAccountDialog": {
     "confirmWord": "SUPPRIMER",
@@ -854,6 +877,37 @@
       "lastMonth": "Mois dernier",
       "thisYear": "Cette année",
       "lastYear": "Année dernière"
+    }
+  },
+  "shortcuts": {
+    "search": "Rechercher pages, comptes, réglages et actions",
+    "toggleSidebar": "Réduire / agrandir la barre latérale",
+    "settings": "Ouvrir les réglages",
+    "shortcuts": "Afficher les raccourcis clavier",
+    "toggleAmounts": "Masquer / afficher les montants",
+    "goToPage": "Aller à une page principale (ordre de la barre latérale)",
+    "close": "Fermer une fenêtre ou un menu",
+    "or": "ou",
+    "goToHint": "Raccourci : {key}"
+  },
+  "search": {
+    "trigger": "Rechercher",
+    "title": "Rechercher",
+    "placeholder": "Rechercher pages, comptes, réglages…",
+    "empty": "Aucun résultat.",
+    "groups": {
+      "pages": "Pages",
+      "accounts": "Comptes",
+      "settings": "Réglages",
+      "actions": "Actions"
+    },
+    "actions": {
+      "showAmounts": "Afficher les montants",
+      "hideAmounts": "Masquer les montants",
+      "toggleSidebar": "Réduire / agrandir la barre latérale",
+      "theme": "Thème : {theme}",
+      "openSettings": "Ouvrir les réglages",
+      "signOut": "Se déconnecter"
     }
   }
 }

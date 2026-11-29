@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 import { CategoryManagement } from "@/components/category-management";
 import { CredentialsStep } from "@/components/onboarding-credentials-step";
-import { ThemeSelect } from "@/components/theme-select";
+import { ThemePicker } from "@/components/theme-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -127,7 +127,7 @@ export function OnboardingWizard({
               </div>
               <div className="space-y-2">
                 <Label>{t("appearanceStep.theme")}</Label>
-                <ThemeSelect />
+                <ThemePicker />
               </div>
               <div className="flex items-center justify-between gap-2 border-t pt-4">
                 <Button variant="ghost" onClick={back} disabled={isPending}>

@@ -8,7 +8,8 @@ import { SessionProvider } from "@/components/session-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { authOptions } from "@/lib/auth";
-import { getLocaleCookie } from "@/i18n/request";
+import { getLocaleCookie, getLocalePreference } from "@/i18n/request";
+import { THEME_VARS_SCRIPT } from "@/lib/custom-themes";
 
 const ibmPlexSans = IBM_Plex_Sans({
   variable: "--font-sans",
@@ -46,10 +47,16 @@ export default async function RootLayout({
 }>) {
   const session = await getServerSession(authOptions);
   const locale = await getLocaleCookie();
+  const localePreference = await getLocalePreference();
   const messages = await getMessages();
 
   return (
     <html lang={locale} className={ibmPlexSans.variable} suppressHydrationWarning>
+      <head>
+        {/* A custom theme's colours (Settings -> Preferences), applied
+            before the first paint - see lib/custom-themes.ts. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_VARS_SCRIPT }} />
+      </head>
       <body className="min-h-dvh antialiased">
         <NextIntlClientProvider locale={locale} messages={messages}>
           <ThemeProvider
@@ -57,6 +64,7 @@ export default async function RootLayout({
             defaultTheme="system"
             enableSystem
             disableTransitionOnChange
+            localePreference={localePreference}
           >
             <SessionProvider session={session}>
               {children}

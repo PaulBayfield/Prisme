@@ -4,28 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
-import {
-  Activity,
-  ArrowLeftRight,
-  ArrowRightLeft,
-  Bell,
-  FileDown,
-  Landmark,
-  LayoutDashboard,
-  PieChart,
-  PiggyBank,
-  Repeat,
-  Scale,
-  Target,
-  Wallet,
-} from "lucide-react";
+import { Search, Settings } from "lucide-react";
 
-import { NavUser } from "@/components/nav-user";
-import { SettingsDialog } from "@/components/settings-dialog";
+import { useAppShell } from "@/components/app-shell";
+import { Kbd } from "@/components/ui/kbd";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -33,139 +18,113 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRail,
 } from "@/components/ui/sidebar";
-import type { Account, AssignedCategory, Category, CategoryUseCase } from "@/lib/types";
+import { isNavItemActive, NAV_ITEMS, NAV_ITEMS_SYSTEM, NAV_ITEMS_TOOLS } from "@/lib/navigation";
+import { useModKey } from "@/lib/use-mod-key";
 import HelpDialog from "./help-dialog";
 
-export const NAV_ITEMS = [
-  { href: "/", labelKey: "dashboard", icon: LayoutDashboard },
-  { href: "/accounts", labelKey: "accounts", icon: Wallet },
-  { href: "/transactions", labelKey: "transactions", icon: ArrowLeftRight },
-  { href: "/insights", labelKey: "insights", icon: PieChart },
-  { href: "/budgets", labelKey: "budgets", icon: PiggyBank },
-  { href: "/subscriptions", labelKey: "subscriptions", icon: Repeat },
-  { href: "/goals", labelKey: "goals", icon: Target },
-  { href: "/patrimoine", labelKey: "patrimoine", icon: Landmark },
-  { href: "/cash-debts", labelKey: "cashDebts", icon: Scale },
-] as const;
+type NavItem = (typeof NAV_ITEMS)[number] | (typeof NAV_ITEMS_TOOLS)[number] | (typeof NAV_ITEMS_SYSTEM)[number];
 
-export const NAV_ITEMS_TOOLS = [
-  { href: "/currency-exchange", labelKey: "currencyExchange", icon: ArrowRightLeft },
-  { href: "/reports", labelKey: "reports", icon: FileDown },
-] as const;
-
-export const NAV_ITEMS_SYSTEM = [
-  { href: "/alerts", labelKey: "alerts", icon: Bell },
-  { href: "/monitoring", labelKey: "monitoring", icon: Activity },
-] as const;
-
-export function isNavItemActive(pathname: string, href: string): boolean {
-  return href === "/" ? pathname === "/" : pathname.startsWith(href);
-}
-
-export function AppSidebar({
-  accounts,
-  categories,
-  categoryUseCases,
-  hasLclCredentials,
-  isDemoMode,
-  initialLowBalanceThreshold,
-}: {
-  accounts: Account[];
-  categories: Category[];
-  categoryUseCases: Record<CategoryUseCase, AssignedCategory[]>;
-  hasLclCredentials: boolean;
-  isDemoMode: boolean;
-  initialLowBalanceThreshold: number;
-}) {
+function NavGroup({ label, items, numbered }: { label: string; items: readonly NavItem[]; numbered?: boolean }) {
   const pathname = usePathname();
   const t = useTranslations("nav");
+  const tShortcuts = useTranslations("shortcuts");
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenu className="space-y-1">
+          {items.map((item, index) => {
+            const label = t(`items.${item.labelKey}`);
+            return (
+              <SidebarMenuItem key={item.href}>
+                <SidebarMenuButton
+                  render={<Link href={item.href} />}
+                  isActive={isNavItemActive(pathname, item.href)}
+                  tooltip={label}
+                  // Main pages are reachable with 1-9 (see lib/shortcuts.ts).
+                  title={numbered ? tShortcuts("goToHint", { key: index + 1 }) : undefined}
+                >
+                  <item.icon />
+                  <span>{label}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            );
+          })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  );
+}
+
+export function AppSidebar() {
+  const t = useTranslations("nav");
+  const tSettings = useTranslations("settings");
+  const tSearch = useTranslations("search");
+  const { openSettings, openSearch } = useAppShell();
+  const modKey = useModKey();
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader>
+      {/* Same height as the page header (h-14) with a bottom border, so the
+          two borders line up - the sidebar-top of every *.bayfield.dev app. */}
+      <SidebarHeader className="h-14 shrink-0 justify-center border-b border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<Link href="/" />}>
-              <Image src="/logo-icon.png" alt="" width={32} height={32} className="size-8 shrink-0" priority />
-              <div className="grid flex-1 text-left leading-tight">
-                <span className="truncate font-semibold">{t("brand")}</span>
+            {/* Collapsed, the button shrinks to 32px with 8px padding - drop the
+                padding and keep the image from being squeezed by the base
+                img { max-width: 100% } rule, or the logo gets distorted. */}
+            <SidebarMenuButton
+              render={<Link href="/" />}
+              className="h-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!"
+            >
+              <Image
+                src="/logo-icon.png"
+                alt=""
+                width={28}
+                height={28}
+                className="size-7 max-w-none shrink-0 object-contain"
+                priority
+              />
+              {/* Hidden when collapsed - otherwise it still takes up room and
+                  justify-center pushes the logo off to the left. */}
+              <div className="grid flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
+                <span className="truncate text-sm font-semibold">{t("brand")}</span>
                 <span className="truncate text-xs text-muted-foreground">{t("tagline")}</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
+      <SidebarHeader className="pt-3 pb-0">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={openSearch}
+              tooltip={tSearch("trigger")}
+              className="border bg-background text-muted-foreground shadow-xs hover:text-foreground"
+            >
+              <Search />
+              <span className="flex-1">{tSearch("trigger")}</span>
+              <Kbd className="group-data-[collapsible=icon]:hidden">{modKey} K</Kbd>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>{t("groups.navigation")}</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu className="space-y-1">
-              {NAV_ITEMS.map((item) => (
-                <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton
-                    render={<Link href={item.href} />}
-                    isActive={isNavItemActive(pathname, item.href)}
-                    tooltip={t(`items.${item.labelKey}`)}
-                  >
-                    <item.icon />
-                    <span>{t(`items.${item.labelKey}`)}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel>{t("groups.tools")}</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu className="space-y-1">
-              {NAV_ITEMS_TOOLS.map((item) => (
-                <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton
-                    render={<Link href={item.href} />}
-                    isActive={isNavItemActive(pathname, item.href)}
-                    tooltip={t(`items.${item.labelKey}`)}
-                  >
-                    <item.icon />
-                    <span>{t(`items.${item.labelKey}`)}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel>{t("groups.system")}</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu className="space-y-1">
-              {NAV_ITEMS_SYSTEM.map((item) => (
-                <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton
-                    render={<Link href={item.href} />}
-                    isActive={isNavItemActive(pathname, item.href)}
-                    tooltip={t(`items.${item.labelKey}`)}
-                  >
-                    <item.icon />
-                    <span>{t(`items.${item.labelKey}`)}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-        <SidebarGroup className="mt-auto" >
+        <NavGroup label={t("groups.navigation")} items={NAV_ITEMS} numbered />
+        <NavGroup label={t("groups.tools")} items={NAV_ITEMS_TOOLS} />
+        <NavGroup label={t("groups.system")} items={NAV_ITEMS_SYSTEM} />
+        <SidebarGroup className="mt-auto">
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem key="settings">
-                <SettingsDialog
-                  accounts={accounts}
-                  categories={categories}
-                  categoryUseCases={categoryUseCases}
-                  hasLclCredentials={hasLclCredentials}
-                  isDemoMode={isDemoMode}
-                  initialLowBalanceThreshold={initialLowBalanceThreshold}
-                />
+                <SidebarMenuButton onClick={() => openSettings()} tooltip={tSettings("trigger")}>
+                  <Settings />
+                  <span className="flex-1">{tSettings("trigger")}</span>
+                  <Kbd className="group-data-[collapsible=icon]:hidden">{modKey} ,</Kbd>
+                </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem key="help" suppressHydrationWarning={true}>
                 <HelpDialog />
@@ -174,9 +133,7 @@ export function AppSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
-        <NavUser />
-      </SidebarFooter>
+      <SidebarRail />
     </Sidebar>
   );
 }

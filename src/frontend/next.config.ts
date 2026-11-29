@@ -12,7 +12,9 @@ const ContentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  // prefs.bayfield.dev: theme, custom themes and language shared with the
+  // other *.bayfield.dev apps (lib/prefs.ts).
+  `connect-src 'self' ${process.env.NEXT_PUBLIC_PREFS_URL ?? "https://prefs.bayfield.dev"}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

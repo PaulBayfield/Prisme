@@ -11,7 +11,7 @@ export function BlurToggle() {
   const { blurred, toggle } = useBlur();
 
   return (
-    <Button variant="outline" size="icon" aria-label={t("privacy.hideAmountsLabel")} onClick={toggle}>
+    <Button variant="outline" size="icon" aria-label={t("preferences.hideAmounts")} onClick={toggle}>
       {blurred ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
     </Button>
   );

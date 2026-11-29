@@ -3,26 +3,18 @@
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 
+import { AccountMenu } from "@/components/account-menu";
 import { AlertsBell } from "@/components/alerts-bell";
-import { NAV_ITEMS, NAV_ITEMS_SYSTEM, NAV_ITEMS_TOOLS } from "@/components/app-sidebar";
+import { NAV_ITEMS, NAV_ITEMS_SYSTEM, NAV_ITEMS_TOOLS } from "@/lib/navigation";
 import { BlurToggle } from "@/components/blur-toggle";
 import { MobileAccountSheet } from "@/components/mobile-account-sheet";
 import { MobileNavSheet } from "@/components/mobile-nav-sheet";
 import { SyncStatusButton } from "@/components/sync-status-button";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { TimeRangePicker } from "@/components/time-range-picker";
 import { TransactionFiltersSheet } from "@/components/transaction-filters-sheet";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import type {
-  Account,
-  Alert,
-  AssignedCategory,
-  Category,
-  CategoryUseCase,
-  SyncStatus,
-  TransactionFilters,
-} from "@/lib/types";
+import type { Account, Alert, Category, SyncStatus, TransactionFilters } from "@/lib/types";
 
 const ALL_NAV_ITEMS = [...NAV_ITEMS, ...NAV_ITEMS_TOOLS, ...NAV_ITEMS_SYSTEM];
 
@@ -40,10 +32,7 @@ export function SiteHeader({
   initialAlerts,
   accounts,
   categories,
-  categoryUseCases,
-  hasLclCredentials,
   isDemoMode,
-  initialLowBalanceThreshold,
 }: {
   initialRange: { from: string; to: string } | null;
   initialSyncStatus: SyncStatus | null;
@@ -51,10 +40,7 @@ export function SiteHeader({
   initialAlerts: Alert[];
   accounts: Account[];
   categories: Category[];
-  categoryUseCases: Record<CategoryUseCase, AssignedCategory[]>;
-  hasLclCredentials: boolean;
   isDemoMode: boolean;
-  initialLowBalanceThreshold: number;
 }) {
   const pathname = usePathname();
   const t = useTranslations("nav");
@@ -72,15 +58,8 @@ export function SiteHeader({
         <AlertsBell alerts={initialAlerts} />
         <SyncStatusButton initialStatus={initialSyncStatus} isDemoMode={isDemoMode} />
         <BlurToggle />
-        <ThemeToggle />
-        <MobileAccountSheet
-          accounts={accounts}
-          categories={categories}
-          categoryUseCases={categoryUseCases}
-          hasLclCredentials={hasLclCredentials}
-          isDemoMode={isDemoMode}
-          initialLowBalanceThreshold={initialLowBalanceThreshold}
-        />
+        <AccountMenu />
+        <MobileAccountSheet />
       </div>
     </header>
   );

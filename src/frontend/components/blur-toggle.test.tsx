@@ -70,6 +70,6 @@ describe("BlurToggle", () => {
         <BlurToggle />
       </BlurProvider>,
     );
-    expect(screen.getByRole("button", { name: "privacy.hideAmountsLabel" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "preferences.hideAmounts" })).toBeInTheDocument();
   });
 });

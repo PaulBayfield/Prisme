@@ -20,37 +20,15 @@
     "trigger": "Settings",
     "title": "Settings",
     "sections": {
-      "appearance": "Appearance",
-      "privacy": "Privacy",
-      "currency": "Currency",
-      "language": "Language",
+      "profile": "Profile",
+      "security": "Security",
+      "data": "Data",
+      "preferences": "Preferences",
       "alerts": "Alerts",
       "categories": "Categories",
       "useCases": "Features",
-      "account": "Account"
-    },
-    "appearance": {
-      "title": "Appearance",
-      "description": "Customize the dashboard's appearance.",
-      "theme": "Theme"
-    },
-    "privacy": {
-      "title": "Privacy",
-      "description": "Control which sensitive information is shown on screen.",
-      "hideAmountsLabel": "Hide amounts",
-      "hideAmountsDescription": "Hides monetary values by default. Toggle individually with the eye icon in the header."
-    },
-    "currency": {
-      "title": "Currency",
-      "description": "All data is stored in euros - choose a display currency to automatically convert amounts across the whole site, at today's rate.",
-      "displayCurrency": "Display currency"
-    },
-    "language": {
-      "title": "Language",
-      "description": "Choose the interface language.",
-      "label": "Interface language",
-      "fr": "French",
-      "en": "English"
+      "shortcuts": "Shortcuts",
+      "about": "About"
     },
     "alerts": {
       "title": "Alerts",
@@ -74,14 +52,67 @@
       "savingsDescription": "Categories counted as savings (Insights)."
     },
     "account": {
-      "title": "Account",
-      "description": "Manage your Prisme account.",
+      "title": "Data",
+      "description": "Bank connection, account visibility and your Prisme account.",
       "bankConnectionLabel": "Bank connection",
       "bankConnectionDescription": "Update your LCL credentials if your session expired or syncing stopped working.",
       "visibilityLabel": "Excluded accounts",
       "visibilityDescription": "Exclude accounts you're not really the owner of (e.g. power of attorney): they'll stop counting toward the dashboard, budgets, reports, and automatic categorization, but will stay visible in the accounts list.",
       "deleteAccountLabel": "Delete my account",
       "deleteAccountDescription": "Permanently deletes your account and all associated data: synced accounts, transactions, categories, budgets, assets, debts, and cash. This action is irreversible."
+    },
+    "groups": {
+      "account": "Account",
+      "preferences": "Preferences",
+      "app": "Prisme"
+    },
+    "version": "Version {version}",
+    "updateShort": "Update",
+    "preferences": {
+      "title": "Preferences",
+      "description": "Appearance, language and display options for this device.",
+      "theme": "Theme",
+      "themeDescription": "System follows your device's light/dark setting. Custom themes are laid over their base theme.",
+      "language": "Language",
+      "languageDescription": "Automatic follows your browser's language.",
+      "languageAuto": "Automatic ({language})",
+      "languages": {
+        "fr": "French",
+        "en": "English"
+      },
+      "currency": "Display currency",
+      "currencyDescription": "All data is stored in euros - amounts across the whole site are converted at today's rate.",
+      "hideAmounts": "Hide amounts",
+      "hideAmountsDescription": "Blurs monetary values, for screen-sharing or screenshots. Toggle anytime with H or the eye icon in the header."
+    },
+    "shortcuts": {
+      "title": "Keyboard shortcuts",
+      "description": "Speed up common actions without reaching for the mouse."
+    },
+    "about": {
+      "title": "About Prisme",
+      "description": "Personal dashboard to track your LCL accounts, net worth, and cash & debts.",
+      "version": "Version",
+      "checking": "Checking for updates…",
+      "notChecked": "Not checked yet.",
+      "updateAvailable": "Version {version} is available.",
+      "checkFailed": "Couldn't check for updates.",
+      "devBuild": "Development build - latest version is {version}.",
+      "upToDate": "Prisme is up to date.",
+      "checkedAt": "Last checked {date}",
+      "whatsNew": "What's new",
+      "checkForUpdates": "Check for updates",
+      "credits": "Credits",
+      "createdBy": "Created by Paul Bayfield",
+      "externalApis": "External APIs used",
+      "links": "Links",
+      "githubRepo": "GitHub repository",
+      "reportIssue": "Report an issue",
+      "services": {
+        "lcl": "Unofficial private API used to sync accounts and transactions.",
+        "authentik": "OIDC identity provider used for authentication (SSO).",
+        "frankfurter": "Exchange rates (European Central Bank) used by the currency converter."
+      }
     }
   },
   "nav": {
@@ -111,13 +142,8 @@
     "openAccountMenu": "Open account menu"
   },
   "account": {
-    "trigger": "Account",
     "title": "Account",
     "fallbackName": "User",
-    "sections": {
-      "profile": "Profile",
-      "security": "Security"
-    },
     "profile": {
       "title": "Profile",
       "description": "Your account information.",
@@ -161,8 +187,6 @@
     "sections": {
       "overview": "Overview",
       "pages": "Pages",
-      "shortcuts": "Shortcuts",
-      "about": "About",
       "changelog": "Changelog"
     },
     "aboutTitle": "About Prisme",
@@ -171,8 +195,14 @@
       "points": {
         "liveData": { "label": "Live data", "desc": "Every page queries the database on each load - nothing to refresh manually." },
         "dateFilter": { "label": "Date filter", "desc": "The date picker in the header applies to the dashboard, transactions, insights, budgets, and cash & debts." },
-        "privacyMode": { "label": "Privacy mode", "desc": "Hide amounts with the eye icon in the header, or turn it on by default in Settings → Privacy." },
-        "theme": { "label": "Theme", "desc": "Choose light, dark, or system in Settings → Appearance." },
+        "privacyMode": {
+          "label": "Privacy mode",
+          "desc": "Hide amounts with H or the eye icon in the header, or turn it on by default in Settings → Preferences."
+        },
+        "theme": {
+          "label": "Theme",
+          "desc": "Choose System, Light, Dark, Rosé Pine, Rosé Pine Dawn or one of your custom themes in Settings → Preferences - synced with your other bayfield.dev apps."
+        },
         "categories": { "label": "Categories", "desc": "Organize your transactions into custom categories, with one color per parent category, from Settings → Categories." }
       }
     },
@@ -189,26 +219,6 @@
       "cashDebts": { "label": "Cash & Debts", "desc": "Cash on hand and debts (loans, credit), with their combined evolution and net balance." },
       "currencyExchange": { "label": "Currency Exchange", "desc": "Convert an amount between two currencies at today's rate (source: European Central Bank)." },
       "monitoring": { "label": "Monitoring", "desc": "History of worker syncs (successful, failed) and manually triggering a sync." }
-    },
-    "shortcuts": {
-      "title": "Keyboard shortcuts",
-      "description": "Speed up common actions without reaching for the mouse.",
-      "toggleSidebar": "Collapse / expand the sidebar"
-    },
-    "about": {
-      "description": "Personal dashboard to track your LCL accounts, net worth, and cash & debts.",
-      "version": "Version",
-      "credits": "Credits",
-      "createdBy": "Created by Paul Bayfield",
-      "externalApis": "External APIs used",
-      "links": "Links",
-      "githubRepo": "GitHub repository",
-      "reportIssue": "Report an issue",
-      "services": {
-        "lcl": "Unofficial private API used to sync accounts and transactions.",
-        "authentik": "OIDC identity provider used for authentication (SSO).",
-        "frankfurter": "Exchange rates (European Central Bank) used by the currency converter."
-      }
     },
     "changelog": {
       "title": "Changelog",
@@ -686,7 +696,20 @@
     "light": "Light",
     "dark": "Dark",
     "system": "System",
-    "toggleTheme": "Toggle theme"
+    "rosepine": "Rosé Pine",
+    "rosepine-dawn": "Rosé Pine Dawn",
+    "manageHint": "Make your own themes on prefs.bayfield.dev - they show up here and in every bayfield.dev app.",
+    "manage": "Manage themes",
+    "sync": {
+      "label": "Sync my preferences",
+      "hint": "Share your theme, custom themes and language with the other bayfield.dev apps.",
+      "checking": "Checking the connection…",
+      "connected": "Synced as {email}.",
+      "approve": "Approve the connection in your browser…",
+      "offline": "prefs.bayfield.dev can't be reached right now - changes will sync later.",
+      "connect": "Connect",
+      "disconnect": "Disconnect"
+    }
   },
   "deleteAccountDialog": {
     "confirmWord": "DELETE",
@@ -854,6 +877,37 @@
       "lastMonth": "Last month",
       "thisYear": "This year",
       "lastYear": "Last year"
+    }
+  },
+  "shortcuts": {
+    "search": "Search pages, accounts, settings and actions",
+    "toggleSidebar": "Collapse / expand the sidebar",
+    "settings": "Open settings",
+    "shortcuts": "Show keyboard shortcuts",
+    "toggleAmounts": "Hide / show amounts",
+    "goToPage": "Go to a main page (in sidebar order)",
+    "close": "Close a dialog or menu",
+    "or": "or",
+    "goToHint": "Shortcut: {key}"
+  },
+  "search": {
+    "trigger": "Search",
+    "title": "Search",
+    "placeholder": "Search pages, accounts, settings…",
+    "empty": "No results.",
+    "groups": {
+      "pages": "Pages",
+      "accounts": "Accounts",
+      "settings": "Settings",
+      "actions": "Actions"
+    },
+    "actions": {
+      "showAmounts": "Show amounts",
+      "hideAmounts": "Hide amounts",
+      "toggleSidebar": "Collapse / expand the sidebar",
+      "theme": "Theme: {theme}",
+      "openSettings": "Open settings",
+      "signOut": "Sign out"
     }
   }
 }
