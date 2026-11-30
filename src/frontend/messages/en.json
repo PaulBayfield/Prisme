@@ -175,7 +175,7 @@
       "revoked": "Session signed out",
       "revokeOthers": "Sign out of all other devices",
       "othersRevoked": "All other sessions signed out",
-      "protectedNote": "A session signed in less than 24 hours ago can't sign out older ones. Use one of your older devices, or try again later.",
+      "protectedNote": "A session signed in less than 72 hours ago can't sign out older ones. Use one of your older devices, or try again later.",
       "loadError": "Couldn't load your sessions."
     },
     "signOut": "Sign out"
@@ -274,7 +274,7 @@
     "connectLclFirst": "First connect your LCL account from Settings → Account",
     "syncAlreadyRunning": "A sync is already running",
     "invalidSession": "Invalid session",
-    "sessionTooRecentToRevoke": "This session is too recent to sign out an older one - use an older device or try again in 24 hours",
+    "sessionTooRecentToRevoke": "This session is too recent to sign out an older one - use an older device or try again in 72 hours",
     "invalidSessionDuration": "Invalid session duration",
     "demoDisabled": "Unavailable in demo mode"
   },

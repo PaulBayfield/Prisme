@@ -18,11 +18,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const ACTIVE = "last_seen_at + make_interval(secs => idle_timeout_seconds) > now()";
 
 // A session can always sign out the ones created after it, but only gets
-// to sign out older ones once it is itself a day old. Without this, someone
+// to sign out older ones once it is itself 72 hours old. Without this, someone
 // who gets signed in as you (stolen password, hijacked SSO) could lock you
 // out of every device, and do it again each time you signed back in - while
 // your own, older sessions could do nothing but race them. This way the
-// established devices keep the upper hand for 24 hours: long enough to spot
+// established devices keep the upper hand for 72 hours: long enough to spot
 // the intruder in the list and sign them out. Expects the acting session
 // aliased as `actor` and the target as `target`.
 const CAN_REVOKE = "(target.created_at > actor.created_at OR actor.created_at < now() - interval '72 hours')";

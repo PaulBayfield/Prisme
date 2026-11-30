@@ -175,7 +175,7 @@
       "revoked": "Session déconnectée",
       "revokeOthers": "Déconnecter tous les autres appareils",
       "othersRevoked": "Toutes les autres sessions ont été déconnectées",
-      "protectedNote": "Une session ouverte depuis moins de 24 heures ne peut pas déconnecter les plus anciennes. Utilisez l'un de vos appareils plus anciens, ou réessayez plus tard.",
+      "protectedNote": "Une session ouverte depuis moins de 72 heures ne peut pas déconnecter les plus anciennes. Utilisez l'un de vos appareils plus anciens, ou réessayez plus tard.",
       "loadError": "Impossible de charger vos sessions."
     },
     "signOut": "Se déconnecter"
@@ -274,7 +274,7 @@
     "connectLclFirst": "Connectez d'abord votre compte LCL depuis Réglages → Compte",
     "syncAlreadyRunning": "Une synchronisation est déjà en cours",
     "invalidSession": "Session invalide",
-    "sessionTooRecentToRevoke": "Cette session est trop récente pour en déconnecter une plus ancienne - utilisez un appareil plus ancien ou réessayez dans 24 heures",
+    "sessionTooRecentToRevoke": "Cette session est trop récente pour en déconnecter une plus ancienne - utilisez un appareil plus ancien ou réessayez dans 72 heures",
     "invalidSessionDuration": "Durée de session invalide",
     "demoDisabled": "Indisponible en mode démo"
   },
