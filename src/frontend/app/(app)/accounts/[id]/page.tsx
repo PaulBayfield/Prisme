@@ -52,7 +52,7 @@ export default async function AccountDetailPage({
 
   const [accounts, balanceHistory, balanceChanges, transactions, pending, categories] = await Promise.all([
     getAccounts(userId),
-    getBalanceHistory(account.internalId),
+    getBalanceHistory(account.internalId, range),
     getAccountBalanceChanges(userId, range),
     getTransactions(userId, account.internalId, range, accountScopedFilters),
     includesToday

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 
+import { GoalAccountsPicker } from "@/components/goal-accounts-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,11 +23,6 @@ import { updateSavingsGoalDetails } from "@/lib/actions";
 import type { Account, Category, SavingsGoal, SavingsGoalSource } from "@/lib/types";
 
 type RecurringPeriod = "monthly" | "yearly";
-
-// Sentinel for the category source's optional account filter - see
-// create-goal-dialog.tsx for why this is a separate concept from the
-// account source's (always-required) account selection.
-const ALL_ACCOUNTS = "all";
 
 export function EditGoalDialog({
   goal,
@@ -51,11 +47,13 @@ export function EditGoalDialog({
   const [categoryId, setCategoryId] = useState<string>(
     goal.categoryId !== null ? String(goal.categoryId) : categories[0] ? String(categories[0].id) : "",
   );
-  const [categoryAccountId, setCategoryAccountId] = useState<string>(
-    goal.source === "category" && goal.accountInternalId ? goal.accountInternalId : ALL_ACCOUNTS,
+  // See create-goal-dialog.tsx: empty = all accounts for a category goal,
+  // at least one required for an account goal.
+  const [categoryAccountIds, setCategoryAccountIds] = useState<string[]>(
+    goal.source === "category" ? goal.accountInternalIds : [],
   );
-  const [accountInternalId, setAccountInternalId] = useState<string>(
-    goal.source === "account" ? goal.accountInternalId ?? accounts[0]?.internalId ?? "" : accounts[0]?.internalId ?? "",
+  const [accountInternalIds, setAccountInternalIds] = useState<string[]>(
+    goal.source === "account" ? goal.accountInternalIds : accounts[0] ? [accounts[0].internalId] : [],
   );
   const [notes, setNotes] = useState(goal.notes ?? "");
 
@@ -84,7 +82,7 @@ export function EditGoalDialog({
       toast.error(t("chooseCategoryToTrack"));
       return;
     }
-    if (source === "account" && !accountInternalId) {
+    if (source === "account" && accountInternalIds.length === 0) {
       toast.error(t("chooseAccountToTrack"));
       return;
     }
@@ -99,12 +97,8 @@ export function EditGoalDialog({
           source,
           period: source === "category" ? recurringPeriod : "once",
           categoryId: source === "category" ? Number(categoryId) : null,
-          accountInternalId:
-            source === "account"
-              ? accountInternalId
-              : source === "category" && categoryAccountId !== ALL_ACCOUNTS
-                ? categoryAccountId
-                : null,
+          accountInternalIds:
+            source === "account" ? accountInternalIds : source === "category" ? categoryAccountIds : [],
         });
         toast.success(t("updateSuccess"));
         setOpen(false);
@@ -217,26 +211,12 @@ export function EditGoalDialog({
           {source === "category" && accounts.length > 0 ? (
             <div className="space-y-1.5">
               <Label>{t("accountOptional")}</Label>
-              <Select
-                items={[
-                  { value: ALL_ACCOUNTS, label: t("allAccounts") },
-                  ...accounts.map((account) => ({ value: account.internalId, label: account.label })),
-                ]}
-                value={categoryAccountId}
-                onValueChange={(next) => next && setCategoryAccountId(next)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL_ACCOUNTS}>{t("allAccounts")}</SelectItem>
-                  {accounts.map((account) => (
-                    <SelectItem key={account.internalId} value={account.internalId}>
-                      {account.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <GoalAccountsPicker
+                accounts={accounts}
+                value={categoryAccountIds}
+                onChange={setCategoryAccountIds}
+                emptyHint={t("noAccountSelectedMeansAll")}
+              />
             </div>
           ) : null}
 
@@ -246,22 +226,12 @@ export function EditGoalDialog({
               {accounts.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("noAccountsAvailable")}</p>
               ) : (
-                <Select
-                  items={accounts.map((account) => ({ value: account.internalId, label: account.label }))}
-                  value={accountInternalId}
-                  onValueChange={(next) => next && setAccountInternalId(next)}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accounts.map((account) => (
-                      <SelectItem key={account.internalId} value={account.internalId}>
-                        {account.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <GoalAccountsPicker
+                  accounts={accounts}
+                  value={accountInternalIds}
+                  onChange={setAccountInternalIds}
+                  emptyHint={t("chooseAccountToTrack")}
+                />
               )}
             </div>
           ) : null}

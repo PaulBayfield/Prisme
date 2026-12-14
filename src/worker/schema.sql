@@ -423,25 +423,34 @@ CREATE TABLE savings_goals (
     target_date   DATE,
     notes         TEXT,
     -- 'once' (default): a fixed target. Tracked either manually (snapshots
-    -- in savings_goal_values below, same as assets/debts) or, if
-    -- account_internal_id is set, live from that account's current balance
-    -- (lib/data.ts getAccounts) - a balance is a level, not a flow, so it
-    -- never resets per period the way category-tracked goals do.
+    -- in savings_goal_values below, same as assets/debts) or, if the goal
+    -- has rows in savings_goal_accounts, live from the sum of those
+    -- accounts' current balances (lib/data.ts getAccounts) - a balance is a
+    -- level, not a flow, so it never resets per period the way
+    -- category-tracked goals do.
     -- 'monthly'/'yearly': a recurring target against category_id - progress
     -- for the current period is computed live from categorized transactions
     -- (see lib/data.ts getSavingsGoals). Fixed set of values enforced by the
     -- app, not a DB constraint (same convention as accounts.type).
     period              TEXT NOT NULL DEFAULT 'once',
-    -- category_id and account_internal_id are mutually exclusive tracking
-    -- sources, enforced by the app (createSavingsGoal/updateSavingsGoalDetails
+    -- With category_id set, the goal's linked accounts (savings_goal_accounts)
+    -- only narrow which accounts' transactions count - none means all of
+    -- them. Enforced by the app (createSavingsGoal/updateSavingsGoalDetails
     -- in lib/actions.ts) rather than a CHECK constraint.
     category_id         BIGINT REFERENCES categories (id) ON DELETE SET NULL,
-    account_internal_id TEXT REFERENCES accounts (internal_id) ON DELETE SET NULL,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX idx_savings_goals_user ON savings_goals (user_id);
+
+-- The accounts a savings goal tracks (balance-tracked goals) or is scoped
+-- to (category-tracked goals) - any number of them, see savings_goals above.
+CREATE TABLE savings_goal_accounts (
+    savings_goal_id     BIGINT NOT NULL REFERENCES savings_goals (id) ON DELETE CASCADE,
+    account_internal_id TEXT NOT NULL REFERENCES accounts (internal_id) ON DELETE CASCADE,
+    PRIMARY KEY (savings_goal_id, account_internal_id)
+);
 
 -- One row per progress snapshot, so a goal's progress can be charted over
 -- time - mirrors asset_values/debt_values.

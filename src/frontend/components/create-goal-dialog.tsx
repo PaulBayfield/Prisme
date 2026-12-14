@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { GoalAccountsPicker } from "@/components/goal-accounts-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,11 +25,6 @@ import type { Account, Category, SavingsGoalSource } from "@/lib/types";
 
 type RecurringPeriod = "monthly" | "yearly";
 
-// Sentinel for the category source's optional account filter - "no account
-// selected" there means "all accounts", unlike the account source, where an
-// account is always required (see ACCOUNT_SOURCE_DEFAULT_ID below).
-const ALL_ACCOUNTS = "all";
-
 export function CreateGoalDialog({ categories, accounts }: { categories: Category[]; accounts: Account[] }) {
   const t = useTranslations("goals");
   const router = useRouter();
@@ -41,8 +37,12 @@ export function CreateGoalDialog({ categories, accounts }: { categories: Categor
   const [targetDate, setTargetDate] = useState("");
   const [value, setValue] = useState("");
   const [categoryId, setCategoryId] = useState<string>(categories[0] ? String(categories[0].id) : "");
-  const [categoryAccountId, setCategoryAccountId] = useState<string>(ALL_ACCOUNTS);
-  const [accountInternalId, setAccountInternalId] = useState<string>(accounts[0]?.internalId ?? "");
+  // Category source: optional account filter, empty = all accounts.
+  // Account source: the accounts whose balances are summed, at least one.
+  const [categoryAccountIds, setCategoryAccountIds] = useState<string[]>([]);
+  const [accountInternalIds, setAccountInternalIds] = useState<string[]>(
+    accounts[0] ? [accounts[0].internalId] : [],
+  );
   const [notes, setNotes] = useState("");
 
   const SOURCE_LABELS: Record<SavingsGoalSource, string> = {
@@ -63,7 +63,8 @@ export function CreateGoalDialog({ categories, accounts }: { categories: Categor
     setTargetAmount("");
     setTargetDate("");
     setValue("");
-    setCategoryAccountId(ALL_ACCOUNTS);
+    setCategoryAccountIds([]);
+    setAccountInternalIds(accounts[0] ? [accounts[0].internalId] : []);
     setNotes("");
   }
 
@@ -81,7 +82,7 @@ export function CreateGoalDialog({ categories, accounts }: { categories: Categor
       toast.error(t("chooseCategoryToTrack"));
       return;
     }
-    if (source === "account" && !accountInternalId) {
+    if (source === "account" && accountInternalIds.length === 0) {
       toast.error(t("chooseAccountToTrack"));
       return;
     }
@@ -101,12 +102,8 @@ export function CreateGoalDialog({ categories, accounts }: { categories: Categor
           source,
           period: source === "category" ? recurringPeriod : "once",
           categoryId: source === "category" ? Number(categoryId) : null,
-          accountInternalId:
-            source === "account"
-              ? accountInternalId
-              : source === "category" && categoryAccountId !== ALL_ACCOUNTS
-                ? categoryAccountId
-                : null,
+          accountInternalIds:
+            source === "account" ? accountInternalIds : source === "category" ? categoryAccountIds : [],
           value: parsedValue,
           valueCurrency: "EUR",
         });
@@ -229,26 +226,12 @@ export function CreateGoalDialog({ categories, accounts }: { categories: Categor
           {source === "category" && accounts.length > 0 ? (
             <div className="space-y-1.5">
               <Label>{t("accountOptional")}</Label>
-              <Select
-                items={[
-                  { value: ALL_ACCOUNTS, label: t("allAccounts") },
-                  ...accounts.map((account) => ({ value: account.internalId, label: account.label })),
-                ]}
-                value={categoryAccountId}
-                onValueChange={(next) => next && setCategoryAccountId(next)}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL_ACCOUNTS}>{t("allAccounts")}</SelectItem>
-                  {accounts.map((account) => (
-                    <SelectItem key={account.internalId} value={account.internalId}>
-                      {account.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <GoalAccountsPicker
+                accounts={accounts}
+                value={categoryAccountIds}
+                onChange={setCategoryAccountIds}
+                emptyHint={t("noAccountSelectedMeansAll")}
+              />
             </div>
           ) : null}
 
@@ -258,22 +241,12 @@ export function CreateGoalDialog({ categories, accounts }: { categories: Categor
               {accounts.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("noAccountsAvailable")}</p>
               ) : (
-                <Select
-                  items={accounts.map((account) => ({ value: account.internalId, label: account.label }))}
-                  value={accountInternalId}
-                  onValueChange={(next) => next && setAccountInternalId(next)}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {accounts.map((account) => (
-                      <SelectItem key={account.internalId} value={account.internalId}>
-                        {account.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <GoalAccountsPicker
+                  accounts={accounts}
+                  value={accountInternalIds}
+                  onChange={setAccountInternalIds}
+                  emptyHint={t("chooseAccountToTrack")}
+                />
               )}
             </div>
           ) : null}
@@ -292,11 +265,12 @@ export function CreateGoalDialog({ categories, accounts }: { categories: Categor
           ) : null}
           {source === "category" ? (
             <p className="text-xs text-muted-foreground">
-              {categoryAccountId !== ALL_ACCOUNTS
+              {categoryAccountIds.length > 0
                 ? t("categoryProgressNoteWithAccount", {
-                    account:
-                      accounts.find((account) => account.internalId === categoryAccountId)?.label ??
-                      t("thisAccount"),
+                    account: accounts
+                      .filter((account) => categoryAccountIds.includes(account.internalId))
+                      .map((account) => account.label)
+                      .join(", "),
                     frequency: recurringPeriod === "monthly" ? t("perMonth") : t("perYear"),
                   })
                 : t("categoryProgressNoteNoAccount", {

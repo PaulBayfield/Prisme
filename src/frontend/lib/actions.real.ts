@@ -6,6 +6,7 @@ import CryptoJS from "crypto-js";
 import LZString from "lz-string";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import type { PoolClient } from "pg";
 
 import { ASSET_TYPES } from "./asset-types";
 import { getCurrentSessionId, getCurrentUserId, getHasLclCredentials } from "./data.real";
@@ -339,39 +340,59 @@ const SAVINGS_GOAL_SOURCES = new Set(["manual", "category", "account"]);
 interface ResolvedSavingsGoalSource {
   period: "once" | "monthly" | "yearly";
   categoryId: number | null;
-  accountInternalId: string | null;
+  accountInternalIds: string[];
 }
 
-async function assertOwnsAccount(userId: number, accountInternalId: string): Promise<void> {
-  const { rows } = await pool.query(
-    "SELECT 1 FROM account_users WHERE account_internal_id = $1 AND user_id = $2",
-    [accountInternalId, userId],
+async function assertOwnsAccounts(userId: number, accountInternalIds: string[]): Promise<void> {
+  if (accountInternalIds.length === 0) return;
+  const { rows } = await pool.query<{ count: string }>(
+    "SELECT COUNT(*) AS count FROM account_users WHERE account_internal_id = ANY($1::text[]) AND user_id = $2",
+    [accountInternalIds, userId],
   );
-  if (rows.length === 0) {
+  if (Number(rows[0]?.count ?? 0) !== accountInternalIds.length) {
     throw await serverError("invalidAccount");
+  }
+}
+
+// Replaces a goal's linked accounts with `accountInternalIds` - run inside
+// the caller's transaction so the goal and its accounts change together.
+async function replaceSavingsGoalAccounts(
+  client: PoolClient,
+  goalId: number | string,
+  accountInternalIds: string[],
+): Promise<void> {
+  await client.query("DELETE FROM savings_goal_accounts WHERE savings_goal_id = $1", [goalId]);
+  if (accountInternalIds.length > 0) {
+    await client.query(
+      `INSERT INTO savings_goal_accounts (savings_goal_id, account_internal_id)
+       SELECT $1, UNNEST($2::text[])`,
+      [goalId, accountInternalIds],
+    );
   }
 }
 
 // Each source implies (and overrides) its own period. "category" and
 // "account" aren't mutually exclusive the way they used to be - a category
-// goal can optionally also be scoped to one account (e.g. "Restaurants
-// spend, monthly, on account A"), accountInternalId just narrows which
-// account's transactions count. Only "account" *on its own* (no category)
-// means something different: tracking that account's balance directly
-// (a level, not a flow), which is why it forces period back to "once".
+// goal can optionally also be scoped to some accounts (e.g. "Restaurants
+// spend, monthly, on accounts A and B"), accountInternalIds just narrows
+// which accounts' transactions count (none = all). Only "account" *on its
+// own* (no category) means something different: tracking those accounts'
+// summed balance directly (a level, not a flow), which is why it forces
+// period back to "once".
 async function resolveSavingsGoalSource(
   userId: number,
   source: string,
   period: string,
   categoryId: number | null,
-  accountInternalId: string | null,
+  rawAccountInternalIds: string[],
 ): Promise<ResolvedSavingsGoalSource> {
+  const accountInternalIds = Array.from(new Set(rawAccountInternalIds));
   if (!SAVINGS_GOAL_SOURCES.has(source)) {
     throw await serverError("invalidTrackingType");
   }
 
   if (source === "manual") {
-    return { period: "once", categoryId: null, accountInternalId: null };
+    return { period: "once", categoryId: null, accountInternalIds: [] };
   }
 
   if (source === "category") {
@@ -388,18 +409,16 @@ async function resolveSavingsGoalSource(
     if (rows.length === 0) {
       throw await serverError("invalidCategory");
     }
-    if (accountInternalId !== null) {
-      await assertOwnsAccount(userId, accountInternalId);
-    }
-    return { period, categoryId, accountInternalId };
+    await assertOwnsAccounts(userId, accountInternalIds);
+    return { period, categoryId, accountInternalIds };
   }
 
   // source === "account"
-  if (accountInternalId === null) {
+  if (accountInternalIds.length === 0) {
     throw await serverError("accountRequiredForGoal");
   }
-  await assertOwnsAccount(userId, accountInternalId);
-  return { period: "once", categoryId: null, accountInternalId };
+  await assertOwnsAccounts(userId, accountInternalIds);
+  return { period: "once", categoryId: null, accountInternalIds };
 }
 
 export async function createSavingsGoal(input: {
@@ -410,7 +429,7 @@ export async function createSavingsGoal(input: {
   source: string;
   period: string;
   categoryId: number | null;
-  accountInternalId: string | null;
+  accountInternalIds: string[];
   value: number;
   valueCurrency: string;
 }): Promise<number> {
@@ -427,7 +446,7 @@ export async function createSavingsGoal(input: {
     input.source,
     input.period,
     input.categoryId,
-    input.accountInternalId,
+    input.accountInternalIds,
   );
   const isManual = input.source === "manual";
   if (isManual && (!Number.isFinite(input.value) || input.value < 0)) {
@@ -438,8 +457,8 @@ export async function createSavingsGoal(input: {
   try {
     await client.query("BEGIN");
     const { rows } = await client.query<{ id: string }>(
-      `INSERT INTO savings_goals (user_id, name, target_amount, target_date, notes, period, category_id, account_internal_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      `INSERT INTO savings_goals (user_id, name, target_amount, target_date, notes, period, category_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
       [
         userId,
         name,
@@ -448,10 +467,10 @@ export async function createSavingsGoal(input: {
         input.notes?.trim() || null,
         resolved.period,
         resolved.categoryId,
-        resolved.accountInternalId,
       ],
     );
     const goalId = rows[0].id;
+    await replaceSavingsGoalAccounts(client, goalId, resolved.accountInternalIds);
     // Only manually-tracked goals ever get a snapshot - category/account
     // goals' progress is always computed live (see lib/data.ts
     // resolveSavingsGoals).
@@ -482,7 +501,7 @@ export async function updateSavingsGoalDetails(
     source: string;
     period: string;
     categoryId: number | null;
-    accountInternalId: string | null;
+    accountInternalIds: string[];
   },
 ): Promise<void> {
   const userId = await getCurrentUserId();
@@ -498,29 +517,39 @@ export async function updateSavingsGoalDetails(
     input.source,
     input.period,
     input.categoryId,
-    input.accountInternalId,
+    input.accountInternalIds,
   );
   const isManual = input.source === "manual";
 
-  const { rowCount } = await pool.query(
-    `UPDATE savings_goals
-     SET name = $1, target_amount = $2, target_date = $3, notes = $4, period = $5, category_id = $6,
-         account_internal_id = $7, updated_at = now()
-     WHERE id = $8 AND user_id = $9`,
-    [
-      name,
-      input.targetAmount,
-      isManual ? input.targetDate : null,
-      input.notes?.trim() || null,
-      resolved.period,
-      resolved.categoryId,
-      resolved.accountInternalId,
-      goalId,
-      userId,
-    ],
-  );
-  if (rowCount === 0) {
-    throw await serverError("invalidGoal");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const { rowCount } = await client.query(
+      `UPDATE savings_goals
+       SET name = $1, target_amount = $2, target_date = $3, notes = $4, period = $5, category_id = $6,
+           updated_at = now()
+       WHERE id = $7 AND user_id = $8`,
+      [
+        name,
+        input.targetAmount,
+        isManual ? input.targetDate : null,
+        input.notes?.trim() || null,
+        resolved.period,
+        resolved.categoryId,
+        goalId,
+        userId,
+      ],
+    );
+    if (rowCount === 0) {
+      throw await serverError("invalidGoal");
+    }
+    await replaceSavingsGoalAccounts(client, goalId, resolved.accountInternalIds);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
   revalidatePath("/", "layout");
 }

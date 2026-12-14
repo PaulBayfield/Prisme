@@ -178,9 +178,11 @@ export interface SavingsGoal {
   // period's progress.
   categoryId: number | null;
   categoryName: string | null;
-  // Only set when source is "account" - the account whose current balance
-  // is this goal's progress.
-  accountInternalId: string | null;
+  // "account": the accounts whose summed current balance is this goal's
+  // progress (at least one). "category": the accounts whose transactions
+  // count - empty means all of them. Always empty for "manual".
+  accountInternalIds: string[];
+  // The linked accounts' labels, comma-separated - null when there are none.
   accountLabel: string | null;
   // "manual": latest manual snapshot from savings_goal_values.
   // "category": live-computed total for the current period - never stored.

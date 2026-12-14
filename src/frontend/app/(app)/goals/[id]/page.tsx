@@ -1,33 +1,45 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ArrowLeft, Calendar, Target } from "lucide-react";
 
 import { AddGoalValueDialog } from "@/components/add-goal-value-dialog";
 import { BalanceChart } from "@/components/balance-chart";
 import { DeleteGoalButton } from "@/components/delete-goal-button";
 import { EditGoalDialog } from "@/components/edit-goal-dialog";
+import { GoalPeriodHistoryChart, GoalPeriodSelect } from "@/components/goal-period-history";
 import { KpiCard } from "@/components/kpi-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   getAccounts,
-  getBalanceHistory,
   getCategories,
   getCurrentUserId,
+  getSavingsGoalAccountHistory,
   getSavingsGoalById,
+  getSavingsGoalCategoryHistory,
   getSavingsGoalValueHistory,
 } from "@/lib/data";
 import { getDisplayCurrency } from "@/lib/display-currency";
 import { formatCurrency, formatDate } from "@/lib/format";
 
+// Parses a period key ("2026-11" or "2026") back into its first day, for
+// display only - the data layer already validated the key.
+function periodKeyToDate(key: string): Date {
+  const [year, month] = key.split("-").map(Number);
+  return new Date(year, month ? month - 1 : 0, 1);
+}
+
 export default async function GoalDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ period?: string }>;
 }) {
   const { id } = await params;
+  const { period: requestedPeriod } = await searchParams;
   const userId = await getCurrentUserId();
   const goalId = Number(id);
 
@@ -38,22 +50,61 @@ export default async function GoalDetailPage({
 
   const isManual = goal.source === "manual";
   const isAccountLinked = goal.source === "account";
-  const [manualHistory, accountHistory, categories, accounts] = await Promise.all([
+  const isCategory = goal.source === "category";
+  const [manualHistory, accountHistory, categoryHistory, categories, accounts] = await Promise.all([
     isManual ? getSavingsGoalValueHistory(goal.id) : Promise.resolve([]),
-    isAccountLinked && goal.accountInternalId ? getBalanceHistory(goal.accountInternalId) : Promise.resolve([]),
+    isAccountLinked ? getSavingsGoalAccountHistory(goal) : Promise.resolve([]),
+    isCategory
+      ? getSavingsGoalCategoryHistory(userId, goal, requestedPeriod)
+      : Promise.resolve({ periods: [], selectedKey: "", progress: [] }),
     getCategories(userId),
     getAccounts(userId),
   ]);
   const chartData = isManual
     ? manualHistory.map((point) => ({ date: point.valuedAt, balance: point.value }))
-    : accountHistory.map((point) => ({ date: point.capturedAt, balance: point.amount }));
+    : isAccountLinked
+      ? accountHistory
+      : categoryHistory.progress.map((point) => ({ date: point.date, balance: point.value }));
 
-  const remaining = Math.max(0, goal.targetAmount - goal.value);
-  const isComplete = goal.value >= goal.targetAmount;
   const { code, rate } = await getDisplayCurrency();
   const t = await getTranslations("goals");
-  const periodLabel =
-    goal.source === "category" ? (goal.period === "yearly" ? t("periodLabel.thisYear") : t("periodLabel.thisMonth")) : null;
+  const locale = await getLocale();
+  const isYearly = goal.period === "yearly";
+
+  // Category goals: everything below (KPIs, chart) follows the selected
+  // period, the current one unless ?period= picks a past one.
+  const currentPeriodKey = categoryHistory.periods.at(-1)?.key;
+  const isCurrentPeriod = categoryHistory.selectedKey === currentPeriodKey;
+  const formatPeriod = (key: string, style: "long" | "short") =>
+    isYearly
+      ? key
+      : new Intl.DateTimeFormat(locale, {
+          month: style,
+          year: style === "long" ? "numeric" : undefined,
+        }).format(periodKeyToDate(key));
+  const periodPoints = categoryHistory.periods.map((point) => ({
+    key: point.key,
+    shortLabel: formatPeriod(point.key, "short"),
+    label:
+      point.key === currentPeriodKey
+        ? t("currentPeriodSuffix", { period: formatPeriod(point.key, "long") })
+        : formatPeriod(point.key, "long"),
+    value: point.value,
+  }));
+  const selectedPeriodValue = isCategory
+    ? (categoryHistory.periods.find((point) => point.key === categoryHistory.selectedKey)?.value ?? 0)
+    : goal.value;
+  const value = isCategory && !isCurrentPeriod ? selectedPeriodValue : goal.value;
+
+  const remaining = Math.max(0, goal.targetAmount - value);
+  const isComplete = value >= goal.targetAmount;
+  const periodLabel = !isCategory
+    ? null
+    : isCurrentPeriod
+      ? isYearly
+        ? t("periodLabel.thisYear")
+        : t("periodLabel.thisMonth")
+      : formatPeriod(categoryHistory.selectedKey, "long");
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
@@ -89,8 +140,14 @@ export default async function GoalDetailPage({
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <KpiCard
-          label={periodLabel ? t("savedPeriod", { period: periodLabel }) : t("saved")}
-          value={formatCurrency(goal.value * rate, code)}
+          label={
+            periodLabel
+              ? isCurrentPeriod
+                ? t("savedPeriod", { period: periodLabel })
+                : t("savedIn", { period: periodLabel })
+              : t("saved")
+          }
+          value={formatCurrency(value * rate, code)}
           icon={Target}
           hint={goal.accountLabel ?? undefined}
         />
@@ -113,16 +170,44 @@ export default async function GoalDetailPage({
         </div>
       ) : null}
 
-      {isManual || isAccountLinked ? (
+      {isCategory && periodPoints.length > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>{t("savingsEvolution")}</CardTitle>
+            <CardTitle>{t("periodHistory")}</CardTitle>
+            <CardDescription>{t("periodHistoryHint")}</CardDescription>
           </CardHeader>
           <CardContent>
-            <BalanceChart data={chartData} label={t("saved")} />
+            <GoalPeriodHistoryChart
+              data={periodPoints}
+              target={goal.targetAmount}
+              selectedKey={categoryHistory.selectedKey}
+              label={t("saved")}
+            />
           </CardContent>
         </Card>
-      ) : (
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {periodLabel ? t("savingsEvolutionPeriod", { period: periodLabel }) : t("savingsEvolution")}
+          </CardTitle>
+          {isCategory && periodPoints.length > 0 ? (
+            <CardAction>
+              <GoalPeriodSelect
+                periods={periodPoints}
+                selectedKey={categoryHistory.selectedKey}
+                label={t("selectPeriod")}
+              />
+            </CardAction>
+          ) : null}
+        </CardHeader>
+        <CardContent>
+          <BalanceChart data={chartData} label={t("saved")} target={goal.targetAmount} />
+        </CardContent>
+      </Card>
+
+      {isCategory ? (
         <p className="text-sm text-muted-foreground">
           {goal.accountLabel
             ? t("autoCalcWithAccount", {
@@ -132,7 +217,7 @@ export default async function GoalDetailPage({
               })
             : t("autoCalcNoAccount", { category: goal.categoryName ?? "", period: periodLabel ?? "" })}
         </p>
-      )}
+      ) : null}
     </div>
   );
 }

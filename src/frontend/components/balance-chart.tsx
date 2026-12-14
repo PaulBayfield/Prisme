@@ -1,6 +1,6 @@
 "use client";
 
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
 
 import {
   ChartContainer,
@@ -49,13 +49,18 @@ export function BlurredYAxisTick({
 export function BalanceChart({
   data,
   label = "Solde",
+  target,
 }: {
   data: { date: string; balance: number }[];
   label?: string;
+  // Optional goal amount (in EUR, like `data`), drawn as a dashed horizontal
+  // line - the Y axis is widened to always keep it in view.
+  target?: number;
 }) {
   const { code, rate } = useDisplayCurrency();
   const symbol = getCurrencySymbol(code);
   const convertedData = data.map((point) => ({ ...point, balance: point.balance * rate }));
+  const convertedTarget = target !== undefined ? target * rate : undefined;
 
   return (
     <ChartContainer config={getChartConfig(label)} className="h-[240px] w-full">
@@ -80,7 +85,14 @@ export function BalanceChart({
           axisLine={false}
           tickMargin={8}
           width={72}
-          domain={["auto", "auto"]}
+          domain={
+            convertedTarget !== undefined
+              ? [
+                  (dataMin: number) => Math.min(dataMin, convertedTarget),
+                  (dataMax: number) => Math.max(dataMax, convertedTarget),
+                ]
+              : ["auto", "auto"]
+          }
           tick={(props: React.ComponentProps<typeof BlurredYAxisTick>) => (
             <BlurredYAxisTick {...props} currencySymbol={symbol} />
           )}
@@ -94,6 +106,14 @@ export function BalanceChart({
             />
           }
         />
+        {convertedTarget !== undefined ? (
+          <ReferenceLine
+            y={convertedTarget}
+            stroke="var(--muted-foreground)"
+            strokeDasharray="4 4"
+            ifOverflow="extendDomain"
+          />
+        ) : null}
         <Area
           dataKey="balance"
           type="monotone"

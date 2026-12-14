@@ -3,6 +3,7 @@ import "server-only";
 import { buildDailySeries, buildDailyTotal, type Snapshot } from "./daily-series";
 import * as demo from "./demo/data";
 import { isDemoMode } from "./env";
+import { cumulativeProgress, listGoalPeriods, sumByPeriod, type RecurringPeriod } from "./goal-periods";
 import * as real from "./data.real";
 import type {
   Account,
@@ -72,8 +73,10 @@ export async function getAccountById(userId: number, internalId: string): Promis
   return isDemoMode ? demo.getAccountById(userId, internalId) : real.getAccountById(userId, internalId);
 }
 
-export async function getBalanceHistory(accountInternalId: string): Promise<AccountBalancePoint[]> {
-  return isDemoMode ? demo.getBalanceHistory(accountInternalId) : real.getBalanceHistory(accountInternalId);
+// `range` limits the snapshots to the selected period; omit it for the full
+// history (e.g. an account-linked goal's chart).
+export async function getBalanceHistory(accountInternalId: string, range?: DateRange): Promise<AccountBalancePoint[]> {
+  return isDemoMode ? demo.getBalanceHistory(accountInternalId, range) : real.getBalanceHistory(accountInternalId, range);
 }
 
 export async function getAccountBalanceChanges(
@@ -293,6 +296,45 @@ export async function getSavingsGoalById(userId: number, goalId: number): Promis
 
 export async function getSavingsGoalValueHistory(goalId: number): Promise<SavingsGoalValuePoint[]> {
   return isDemoMode ? demo.getSavingsGoalValueHistory(goalId) : real.getSavingsGoalValueHistory(goalId);
+}
+
+// A "category" goal's past and current periods (last 12 months / 5 years),
+// plus the day-by-day running total of the selected one - `periodKey` picks
+// it ("2026-11" or "2026"), falling back to the current period when it's
+// missing or outside the history.
+export async function getSavingsGoalCategoryHistory(
+  userId: number,
+  goal: SavingsGoal,
+  periodKey?: string,
+): Promise<{
+  periods: { key: string; from: string; value: number }[];
+  selectedKey: string;
+  progress: { date: string; value: number }[];
+}> {
+  if (goal.source !== "category") return { periods: [], selectedKey: "", progress: [] };
+  const period: RecurringPeriod = goal.period === "yearly" ? "yearly" : "monthly";
+  const periods = listGoalPeriods(period);
+  const span = { from: periods[0].from, to: periods[periods.length - 1].to };
+  const dailyTotals = isDemoMode
+    ? await demo.getSavingsGoalCategoryDailyTotals(goal, span)
+    : await real.getSavingsGoalCategoryDailyTotals(userId, goal, span);
+
+  const selected = periods.find((p) => p.key === periodKey) ?? periods[periods.length - 1];
+  return {
+    periods: sumByPeriod(dailyTotals, periods),
+    selectedKey: selected.key,
+    progress: cumulativeProgress(dailyTotals, selected),
+  };
+}
+
+// An "account" goal's summed balance over time, across all its accounts -
+// one point per day, each account's last known balance carried forward.
+export async function getSavingsGoalAccountHistory(goal: SavingsGoal): Promise<{ date: string; balance: number }[]> {
+  if (goal.source !== "account" || goal.accountInternalIds.length === 0) return [];
+  const histories = await Promise.all(goal.accountInternalIds.map((id) => getBalanceHistory(id)));
+  return buildDailyTotal(
+    histories.flat().map((point) => ({ key: point.accountInternalId, date: point.capturedAt, value: point.amount })),
+  );
 }
 
 export async function getTotalSavingsGoalsValue(userId: number): Promise<number> {

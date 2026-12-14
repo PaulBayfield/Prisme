@@ -606,7 +606,7 @@ export interface SavingsGoalDef {
   notes: string | null;
   period: "once" | "monthly" | "yearly";
   categoryId: number | null;
-  accountInternalId: string | null;
+  accountInternalIds: string[];
 }
 export interface SavingsGoalValueDef {
   savingsGoalId: number;
@@ -624,7 +624,7 @@ export const savingsGoalDefs: SavingsGoalDef[] = [
     notes: "Un an de dépenses de côté",
     period: "once",
     categoryId: null,
-    accountInternalId: null,
+    accountInternalIds: [],
   },
   {
     id: 2,
@@ -634,7 +634,7 @@ export const savingsGoalDefs: SavingsGoalDef[] = [
     notes: null,
     period: "monthly",
     categoryId: EPARGNE_ID,
-    accountInternalId: null,
+    accountInternalIds: [],
   },
   {
     id: 3,
@@ -644,7 +644,7 @@ export const savingsGoalDefs: SavingsGoalDef[] = [
     notes: null,
     period: "once",
     categoryId: null,
-    accountInternalId: ACCOUNT_LIVRET_A,
+    accountInternalIds: [ACCOUNT_LIVRET_A],
   },
 ];
 let nextSavingsGoalId = 4;

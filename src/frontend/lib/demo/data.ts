@@ -144,8 +144,8 @@ function latestPerDay(points: AccountBalancePoint[]): AccountBalancePoint[] {
   return Array.from(byDay.values()).sort((a, b) => a.capturedAt.localeCompare(b.capturedAt));
 }
 
-export async function getBalanceHistory(accountInternalId: string): Promise<AccountBalancePoint[]> {
-  return latestPerDay(balanceHistory[accountInternalId] ?? []);
+export async function getBalanceHistory(accountInternalId: string, range?: DateRange): Promise<AccountBalancePoint[]> {
+  return latestPerDay(balanceHistory[accountInternalId] ?? []).filter((point) => inRange(point.capturedAt, range));
 }
 
 export async function getAccountBalanceChanges(
@@ -956,20 +956,21 @@ function currentPeriodRange(period: "monthly" | "yearly"): DateRange {
   return { from: new Date(now.getFullYear(), now.getMonth(), 1), to: new Date(now.getFullYear(), now.getMonth() + 1, 1) };
 }
 
-function currentPeriodTotal(categoryIds: number[], period: "monthly" | "yearly", accountInternalId: string | null): number {
+function currentPeriodTotal(categoryIds: number[], period: "monthly" | "yearly", accountInternalIds: string[]): number {
   const range = currentPeriodRange(period);
   const idSet = new Set(categoryIds);
   return transactions
-    .filter((t) => !accountInternalId || t.accountInternalId === accountInternalId)
+    .filter((t) => accountInternalIds.length === 0 || accountInternalIds.includes(t.accountInternalId))
     .filter((t) => inRange(t.bookingDateTime, range))
     .filter((t) => t.categories.some((c) => idSet.has(c.id)))
     .reduce((sum, t) => sum + Math.abs(t.amount), 0);
 }
 
 function resolveSavingsGoal(def: (typeof savingsGoalDefs)[number]): SavingsGoal {
-  const source: SavingsGoal["source"] = def.categoryId !== null ? "category" : def.accountInternalId !== null ? "account" : "manual";
+  const source: SavingsGoal["source"] =
+    def.categoryId !== null ? "category" : def.accountInternalIds.length > 0 ? "account" : "manual";
   const category = def.categoryId !== null ? findCategory(def.categoryId) : undefined;
-  const linkedAccount = def.accountInternalId ? accounts.find((a) => a.internalId === def.accountInternalId) : undefined;
+  const linkedAccounts = accounts.filter((a) => def.accountInternalIds.includes(a.internalId));
 
   let value = 0;
   let valueCurrency = "EUR";
@@ -984,11 +985,11 @@ function resolveSavingsGoal(def: (typeof savingsGoalDefs)[number]): SavingsGoal 
     valuedAt = latest?.valuedAt ?? valuedAt;
   } else if (source === "category") {
     const childrenOf = childrenMap();
-    value = currentPeriodTotal(descendantsOf(def.categoryId!, childrenOf), def.period as "monthly" | "yearly", def.accountInternalId);
+    value = currentPeriodTotal(descendantsOf(def.categoryId!, childrenOf), def.period as "monthly" | "yearly", def.accountInternalIds);
     valuedAt = new Date().toISOString();
   } else {
-    value = linkedAccount?.amount ?? 0;
-    valueCurrency = linkedAccount?.amountCurrency ?? "EUR";
+    value = linkedAccounts.reduce((sum, account) => sum + account.amount, 0);
+    valueCurrency = linkedAccounts[0]?.amountCurrency ?? "EUR";
     valuedAt = new Date().toISOString();
   }
 
@@ -1002,8 +1003,14 @@ function resolveSavingsGoal(def: (typeof savingsGoalDefs)[number]): SavingsGoal 
     source,
     categoryId: def.categoryId,
     categoryName: category?.name ?? null,
-    accountInternalId: def.accountInternalId,
-    accountLabel: linkedAccount?.label ?? null,
+    accountInternalIds: source === "manual" ? [] : def.accountInternalIds,
+    accountLabel:
+      source === "manual" || linkedAccounts.length === 0
+        ? null
+        : linkedAccounts
+            .map((account) => account.label)
+            .sort((a, b) => a.localeCompare(b))
+            .join(", "),
     value,
     valueCurrency,
     valuedAt,
@@ -1024,6 +1031,27 @@ export async function getSavingsGoalValueHistory(goalId: number): Promise<Saving
     .filter((v) => v.savingsGoalId === goalId)
     .sort((a, b) => a.valuedAt.localeCompare(b.valuedAt))
     .map((v) => ({ savingsGoalId: goalId, value: v.value, valueCurrency: v.valueCurrency, valuedAt: v.valuedAt }));
+}
+
+// Demo counterpart of data.real.ts getSavingsGoalCategoryDailyTotals.
+export async function getSavingsGoalCategoryDailyTotals(
+  goal: SavingsGoal,
+  range: { from: Date; to: Date },
+): Promise<{ day: string; total: number }[]> {
+  if (goal.source !== "category" || goal.categoryId === null) return [];
+  const idSet = new Set(descendantsOf(goal.categoryId, childrenMap()));
+  const byDay = new Map<string, number>();
+  for (const t of transactions) {
+    if (goal.accountInternalIds.length > 0 && !goal.accountInternalIds.includes(t.accountInternalId)) continue;
+    if (!inRange(t.bookingDateTime, range)) continue;
+    if (!t.categories.some((c) => idSet.has(c.id))) continue;
+    const date = new Date(t.bookingDateTime);
+    const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    byDay.set(day, (byDay.get(day) ?? 0) + Math.abs(t.amount));
+  }
+  return Array.from(byDay.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([day, total]) => ({ day, total }));
 }
 
 export async function getTotalSavingsGoalsValue(): Promise<number> {

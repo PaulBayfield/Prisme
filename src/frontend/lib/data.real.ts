@@ -287,7 +287,7 @@ export async function getAccountById(userId: number, internalId: string): Promis
   return rows[0] ? mapAccount(rows[0]) : undefined;
 }
 
-export async function getBalanceHistory(accountInternalId: string): Promise<AccountBalancePoint[]> {
+export async function getBalanceHistory(accountInternalId: string, range?: DateRange): Promise<AccountBalancePoint[]> {
   // The worker can run more than once a day, inserting a new snapshot each
   // time - DISTINCT ON keeps only the latest one per day, same idea as
   // getCombinedBalanceHistory's per-day dedup, just for a single account.
@@ -302,10 +302,12 @@ export async function getBalanceHistory(accountInternalId: string): Promise<Acco
          account_internal_id, amount, amount_currency, captured_at
        FROM account_balances
        WHERE account_internal_id = $1
+         AND ($2::timestamptz IS NULL OR captured_at >= $2)
+         AND ($3::timestamptz IS NULL OR captured_at < $3)
        ORDER BY date_trunc('day', captured_at), captured_at DESC
      ) latest_per_day
      ORDER BY captured_at ASC`,
-    [accountInternalId],
+    [accountInternalId, range?.from ?? null, range?.to ?? null],
   );
   return rows.map(mapBalance);
 }
@@ -1255,7 +1257,7 @@ interface SavingsGoalDefRow {
   period: string;
   category_id: string | null;
   category_name: string | null;
-  account_internal_id: string | null;
+  account_internal_ids: string[];
   account_label: string | null;
 }
 
@@ -1268,16 +1270,24 @@ interface SavingsGoalOnceValueRow {
 
 function savingsGoalSource(row: SavingsGoalDefRow): SavingsGoal["source"] {
   if (row.category_id !== null) return "category";
-  if (row.account_internal_id !== null) return "account";
+  if (row.account_internal_ids.length > 0) return "account";
   return "manual";
 }
 
 const SAVINGS_GOAL_DEF_SELECT = `
   SELECT g.id, g.name, g.target_amount, g.target_date, g.notes, g.period, g.category_id, c.name AS category_name,
-         g.account_internal_id, REGEXP_REPLACE(a.label, '\\s*\\([^)]*\\)', '', 'g') AS account_label
+         ARRAY(
+           SELECT ga.account_internal_id FROM savings_goal_accounts ga
+           WHERE ga.savings_goal_id = g.id ORDER BY ga.account_internal_id
+         ) AS account_internal_ids,
+         (
+           SELECT string_agg(REGEXP_REPLACE(a.label, '\\s*\\([^)]*\\)', '', 'g'), ', ' ORDER BY a.label)
+           FROM savings_goal_accounts ga
+           JOIN accounts a ON a.internal_id = ga.account_internal_id
+           WHERE ga.savings_goal_id = g.id
+         ) AS account_label
   FROM savings_goals g
   LEFT JOIN categories c ON c.id = g.category_id
-  LEFT JOIN accounts a ON a.internal_id = g.account_internal_id
 `;
 
 // "monthly"/"yearly" goals track progress against the current calendar
@@ -1295,7 +1305,7 @@ async function getCurrentPeriodTotal(
   userId: number,
   categoryIds: number[],
   period: "monthly" | "yearly",
-  accountInternalId: string | null,
+  accountInternalIds: string[],
 ): Promise<number> {
   const range = currentPeriodRange(period);
   const { rows } = await pool.query<{ total: string }>(
@@ -1306,8 +1316,8 @@ async function getCurrentPeriodTotal(
      JOIN transaction_categories tc ON tc.transaction_row_id = t.row_id
      WHERE tc.category_id = ANY($2::bigint[])
        AND t.booking_date_time >= $3 AND t.booking_date_time < $4
-       AND ($5::text IS NULL OR t.account_internal_id = $5)`,
-    [userId, categoryIds, range.from, range.to, accountInternalId],
+       AND (cardinality($5::text[]) = 0 OR t.account_internal_id = ANY($5::text[]))`,
+    [userId, categoryIds, range.from, range.to, accountInternalIds],
   );
   return Number(rows[0]?.total ?? 0);
 }
@@ -1342,7 +1352,7 @@ async function resolveSavingsGoals(userId: number, defRows: SavingsGoalDefRow[])
           userId,
           descendantsOf(Number(row.category_id), childrenOf),
           row.period as "monthly" | "yearly",
-          row.account_internal_id,
+          row.account_internal_ids,
         ),
       ),
     );
@@ -1361,7 +1371,9 @@ async function resolveSavingsGoals(userId: number, defRows: SavingsGoalDefRow[])
     const id = Number(row.id);
     const source = savingsGoalSource(row);
     const manualValue = manualValueById.get(id);
-    const linkedAccount = row.account_internal_id ? accountById.get(row.account_internal_id) : undefined;
+    const linkedAccounts = row.account_internal_ids
+      .map((accountId) => accountById.get(accountId))
+      .filter((account): account is Account => account !== undefined);
 
     let value = 0;
     let valueCurrency = "EUR";
@@ -1374,8 +1386,8 @@ async function resolveSavingsGoals(userId: number, defRows: SavingsGoalDefRow[])
       value = categoryTotals.get(id) ?? 0;
       valuedAt = now;
     } else {
-      value = linkedAccount?.amount ?? 0;
-      valueCurrency = linkedAccount?.amountCurrency ?? "EUR";
+      value = linkedAccounts.reduce((sum, account) => sum + account.amount, 0);
+      valueCurrency = linkedAccounts[0]?.amountCurrency ?? "EUR";
       valuedAt = now;
     }
 
@@ -1389,8 +1401,8 @@ async function resolveSavingsGoals(userId: number, defRows: SavingsGoalDefRow[])
       source,
       categoryId: row.category_id !== null ? Number(row.category_id) : null,
       categoryName: row.category_name,
-      accountInternalId: row.account_internal_id,
-      accountLabel: row.account_label,
+      accountInternalIds: source === "manual" ? [] : row.account_internal_ids,
+      accountLabel: source === "manual" ? null : row.account_label,
       value,
       valueCurrency,
       valuedAt,
@@ -1440,6 +1452,34 @@ export async function getSavingsGoalValueHistory(goalId: number): Promise<Saving
     valueCurrency: row.value_currency,
     valuedAt: row.valued_at.toISOString(),
   }));
+}
+
+// Per-day totals of a "category" goal's matching transactions within
+// `range` - the same rows getCurrentPeriodTotal sums, just split by booking
+// day so the detail page can chart progress and past periods.
+export async function getSavingsGoalCategoryDailyTotals(
+  userId: number,
+  goal: SavingsGoal,
+  range: { from: Date; to: Date },
+): Promise<{ day: string; total: number }[]> {
+  if (goal.source !== "category" || goal.categoryId === null) return [];
+  const categories = await getCategories(userId);
+  const categoryIds = descendantsOf(goal.categoryId, buildCategoryChildrenMap(categories));
+  const { rows } = await pool.query<{ day: string; total: string }>(
+    `SELECT to_char(date_trunc('day', t.booking_date_time), 'YYYY-MM-DD') AS day,
+            SUM(ABS(t.amount)) AS total
+     FROM transactions t
+     JOIN accounts a ON a.internal_id = t.account_internal_id
+     JOIN visible_account_users au ON au.account_internal_id = a.internal_id AND au.user_id = $1
+     JOIN transaction_categories tc ON tc.transaction_row_id = t.row_id
+     WHERE tc.category_id = ANY($2::bigint[])
+       AND t.booking_date_time >= $3 AND t.booking_date_time < $4
+       AND (cardinality($5::text[]) = 0 OR t.account_internal_id = ANY($5::text[]))
+     GROUP BY 1
+     ORDER BY 1`,
+    [userId, categoryIds, range.from, range.to, goal.accountInternalIds],
+  );
+  return rows.map((row) => ({ day: row.day, total: Number(row.total) }));
 }
 
 export async function getTotalSavingsGoalsValue(userId: number): Promise<number> {

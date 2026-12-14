@@ -95,7 +95,7 @@ export async function createSavingsGoal(input: {
   source: string;
   period: string;
   categoryId: number | null;
-  accountInternalId: string | null;
+  accountInternalIds: string[];
   value: number;
   valueCurrency: string;
 }): Promise<number> {
@@ -112,7 +112,7 @@ export async function updateSavingsGoalDetails(
     source: string;
     period: string;
     categoryId: number | null;
-    accountInternalId: string | null;
+    accountInternalIds: string[];
   },
 ): Promise<void> {
   return isDemoMode ? demo.updateSavingsGoalDetails(goalId, input) : real.updateSavingsGoalDetails(goalId, input);

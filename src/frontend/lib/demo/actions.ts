@@ -197,18 +197,22 @@ async function resolveSavingsGoalSource(
   source: string,
   period: string,
   categoryId: number | null,
-  accountInternalId: string | null,
-): Promise<{ period: "once" | "monthly" | "yearly"; categoryId: number | null; accountInternalId: string | null }> {
+  rawAccountInternalIds: string[],
+): Promise<{ period: "once" | "monthly" | "yearly"; categoryId: number | null; accountInternalIds: string[] }> {
+  const accountInternalIds = Array.from(new Set(rawAccountInternalIds));
   if (!SAVINGS_GOAL_SOURCES.has(source)) throw await serverError("invalidTrackingType");
-  if (source === "manual") return { period: "once", categoryId: null, accountInternalId: null };
+  if (source === "manual") return { period: "once", categoryId: null, accountInternalIds: [] };
+  if (accountInternalIds.some((id) => !accounts.some((account) => account.internalId === id))) {
+    throw await serverError("invalidAccount");
+  }
   if (source === "category") {
     if (period !== "monthly" && period !== "yearly") throw await serverError("invalidPeriod");
     if (categoryId === null) throw await serverError("categoryRequiredForRecurring");
     if (!findCategory(categoryId)) throw await serverError("invalidCategory");
-    return { period, categoryId, accountInternalId };
+    return { period, categoryId, accountInternalIds };
   }
-  if (accountInternalId === null) throw await serverError("accountRequiredForGoal");
-  return { period: "once", categoryId: null, accountInternalId };
+  if (accountInternalIds.length === 0) throw await serverError("accountRequiredForGoal");
+  return { period: "once", categoryId: null, accountInternalIds };
 }
 
 export async function createSavingsGoal(input: {
@@ -219,14 +223,14 @@ export async function createSavingsGoal(input: {
   source: string;
   period: string;
   categoryId: number | null;
-  accountInternalId: string | null;
+  accountInternalIds: string[];
   value: number;
   valueCurrency: string;
 }): Promise<number> {
   const name = input.name.trim();
   if (!name) throw await serverError("nameRequired");
   if (!Number.isFinite(input.targetAmount) || input.targetAmount <= 0) throw await serverError("invalidTargetAmount");
-  const resolved = await resolveSavingsGoalSource(input.source, input.period, input.categoryId, input.accountInternalId);
+  const resolved = await resolveSavingsGoalSource(input.source, input.period, input.categoryId, input.accountInternalIds);
   const isManual = input.source === "manual";
   if (isManual && (!Number.isFinite(input.value) || input.value < 0)) throw await serverError("invalidValue");
 
@@ -239,7 +243,7 @@ export async function createSavingsGoal(input: {
     notes: input.notes?.trim() || null,
     period: resolved.period,
     categoryId: resolved.categoryId,
-    accountInternalId: resolved.accountInternalId,
+    accountInternalIds: resolved.accountInternalIds,
   });
   if (isManual) {
     savingsGoalValues.push({ savingsGoalId: id, value: input.value, valueCurrency: input.valueCurrency, valuedAt: new Date().toISOString() });
@@ -258,13 +262,13 @@ export async function updateSavingsGoalDetails(
     source: string;
     period: string;
     categoryId: number | null;
-    accountInternalId: string | null;
+    accountInternalIds: string[];
   },
 ): Promise<void> {
   const name = input.name.trim();
   if (!name) throw await serverError("nameRequired");
   if (!Number.isFinite(input.targetAmount) || input.targetAmount <= 0) throw await serverError("invalidTargetAmount");
-  const resolved = await resolveSavingsGoalSource(input.source, input.period, input.categoryId, input.accountInternalId);
+  const resolved = await resolveSavingsGoalSource(input.source, input.period, input.categoryId, input.accountInternalIds);
   const isManual = input.source === "manual";
 
   const goal = savingsGoalDefs.find((g) => g.id === goalId);
@@ -275,7 +279,7 @@ export async function updateSavingsGoalDetails(
   goal.notes = input.notes?.trim() || null;
   goal.period = resolved.period;
   goal.categoryId = resolved.categoryId;
-  goal.accountInternalId = resolved.accountInternalId;
+  goal.accountInternalIds = resolved.accountInternalIds;
   revalidatePath("/", "layout");
 }
 
